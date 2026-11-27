@@ -13,6 +13,7 @@ mod engine;
 mod progress;
 mod runner;
 mod ui;
+mod warmup;
 mod web;
 
 use std::path::PathBuf;

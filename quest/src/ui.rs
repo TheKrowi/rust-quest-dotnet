@@ -164,6 +164,10 @@ pub fn reward_lines(rewards: &[Reward]) -> Vec<String> {
                 "LEVEL UP!".yellow().bold(),
                 title.cyan().bold()
             ),
+            Reward::Bonus { what, amount } => format!(
+                "🎯 {what}  {}",
+                format!("+{amount} XP bonus").yellow().bold()
+            ),
         })
         .collect()
 }

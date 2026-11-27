@@ -39,6 +39,49 @@ pub struct Exercise {
     #[serde(default)]
     pub boss: bool,
     pub hint: String,
+    /// Optional bonus questions shown next to the exercise in the browser.
+    #[serde(default)]
+    pub warmup: Vec<Warmup>,
+}
+
+/// A short bonus question about an exercise. Every one is machine-checked by
+/// `cargo quest dev verify`, so the marked answer is always what Rust really does.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Warmup {
+    pub kind: WarmupKind,
+    pub prompt: String,
+    /// A program under `warmups/` (predict: the code to reason about;
+    /// arrange: the solution, with the lines to shuffle between markers).
+    #[serde(default)]
+    pub snippet: Option<String>,
+    /// Predict and hypothesis: the choices. A predicted output is written as
+    /// "Prints:\n<exact output>", or "It doesn't compile", or "It panics".
+    #[serde(default)]
+    pub options: Vec<String>,
+    /// Index of the right option.
+    #[serde(default)]
+    pub answer: usize,
+    /// Hypothesis: the error code the shipped exercise must really produce.
+    #[serde(default)]
+    pub expect_error: Option<String>,
+    pub explanation: String,
+    #[serde(default = "default_warmup_xp")]
+    pub xp: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WarmupKind {
+    /// What does this code do? One shot.
+    Predict,
+    /// Before you fix the exercise: why does it fail? One shot.
+    Hypothesis,
+    /// Put the shuffled lines in a working order. Any order with the right output counts.
+    Arrange,
+}
+
+fn default_warmup_xp() -> u32 {
+    5
 }
 
 impl Catalog {
@@ -65,8 +108,34 @@ impl Catalog {
                 )
                 .into());
             }
+            for (i, warmup) in exercise.warmup.iter().enumerate() {
+                let problem = match warmup.kind {
+                    WarmupKind::Predict | WarmupKind::Hypothesis
+                        if warmup.options.len() < 2 || warmup.answer >= warmup.options.len() =>
+                    {
+                        Some("needs at least 2 options and a valid answer index")
+                    }
+                    WarmupKind::Predict | WarmupKind::Arrange if warmup.snippet.is_none() => {
+                        Some("needs a snippet")
+                    }
+                    WarmupKind::Hypothesis if warmup.expect_error.is_none() => {
+                        Some("needs expect_error")
+                    }
+                    _ => None,
+                };
+                if let Some(problem) = problem {
+                    return Err(format!("warm-up {i} of `{}` {problem}", exercise.name).into());
+                }
+            }
         }
         Ok(())
+    }
+
+    /// Every warm-up, with the exercise it belongs to and its index.
+    pub fn warmups(&self) -> impl Iterator<Item = (&Exercise, usize, &Warmup)> {
+        self.exercises
+            .iter()
+            .flat_map(|e| e.warmup.iter().enumerate().map(move |(i, w)| (e, i, w)))
     }
 
     pub fn chapter(&self, id: &str) -> Option<&Chapter> {

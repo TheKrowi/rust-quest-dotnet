@@ -182,6 +182,37 @@
   .muted { color: var(--muted); font-size: 13px; }
   .btn.small { padding: 6px 12px; font-size: 13px; }
 
+  /* ---------- warm-ups ---------- */
+  details.warmups { border: 1px solid rgba(166, 107, 255, .45); background: linear-gradient(135deg, rgba(166, 107, 255, .10), var(--panel)); }
+  details.warmups > summary .sub { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 8px; }
+  .warmup { margin: 0 16px 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: rgba(9, 11, 20, .45); }
+  .warmup-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+  .warmup-kind { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #cfb2ff; white-space: nowrap; }
+  .warmup-prompt { font-weight: 600; }
+  .warmup pre.code { margin: 6px 0 12px; padding: 10px 12px; border-radius: 10px; background: #090b14; font-size: 13px; white-space: pre; overflow-x: auto; }
+  .choices { display: grid; gap: 8px; margin-bottom: 10px; }
+  .choice { text-align: left; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .choice:hover:not(:disabled) { border-color: var(--muted); }
+  .choice .letter { font-weight: 800; color: var(--muted); min-width: 18px; }
+  .choice pre { margin: 4px 0 0; font-size: 13px; white-space: pre-wrap; }
+  .choice.selected { border-color: #cfb2ff; box-shadow: 0 0 0 2px rgba(166, 107, 255, .35); }
+  .choice.right { border-color: var(--green); background: rgba(61, 220, 132, .12); }
+  .choice.wrong { border-color: var(--red); background: rgba(255, 93, 108, .12); }
+  .choice:disabled { cursor: default; }
+  .verdict { margin: 10px 0 6px; font-weight: 700; }
+  .verdict.ok { color: var(--green); } .verdict.no { color: var(--red); }
+  .warmup .why { color: #d6dbf2; margin: 4px 0 0; }
+  .arrange { margin: 6px 0 10px; border-radius: 10px; background: #090b14; padding: 8px 10px; font-size: 13px; }
+  .arrange pre { margin: 0; white-space: pre; }
+  .arrange-line { display: flex; align-items: center; gap: 6px; margin: 4px 0; padding: 4px 6px; border-radius: 8px; border: 1px dashed #3a4470; background: #121730; }
+  .arrange-line code { white-space: pre; flex: 1; }
+  .arrange-line button { padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2); }
+  .arrange-line button:disabled { opacity: .3; cursor: default; }
+  .arrange.solved .arrange-line { border-style: solid; border-color: rgba(61, 220, 132, .5); }
+  .outcome { margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: rgba(255, 93, 108, .08); border: 1px solid rgba(255, 93, 108, .4); }
+  .outcome pre { margin: 4px 0 0; white-space: pre-wrap; }
+
   /* ---------- how to play ---------- */
   .modal.wide { width: min(720px, calc(100vw - 32px)); text-align: left; }
   .modal.wide h2, .modal.wide .icon { text-align: center; }
@@ -582,9 +613,136 @@ function renderPanel(s) {
       f.hint || f.solved ? null : el("button", { class: "btn warn", onclick: () => { confirmHintFor = f.name; renderPanel(state); } }, "💡 Hint"),
     ]),
     hintArea,
+    warmupSection(f),
     lesson,
     output,
   ].filter(Boolean));
+}
+
+/* ---------------- warm-ups: predict, hypothesis, arrange ---------------- */
+
+const warmupChoice = {};   // key -> option the player selected (before locking in)
+const warmupOrder = {};    // key -> current order of the presented lines
+const warmupResult = {};   // key -> last feedback from the server (wrong arrange attempts, chosen option)
+const warmupBusy = {};     // key -> true while the server compiles an arrange attempt
+let warmupsOpen = null;
+
+const KIND_LABEL = { predict: "🔮 Predict", hypothesis: "🔎 Hypothesis", arrange: "🧩 Arrange" };
+
+function optionContent(text) {
+  if (text.startsWith("Prints:\n")) return [el("span", {}, "Prints:"), el("pre", {}, text.slice("Prints:\n".length))];
+  return [el("span", {}, text)];
+}
+
+function warmupSection(f) {
+  if (!f.warmups || f.warmups.length === 0) return null;
+  const done = f.warmups.filter((w) => w.done).length;
+  const open = warmupsOpen ?? done < f.warmups.length;
+  const section = el("details", { class: "box warmups", open }, [
+    el("summary", {}, [
+      `🎯 Warm-ups ${done}/${f.warmups.length}`,
+      el("span", { class: "sub" }, "bonus XP · think first, then commit"),
+    ]),
+    ...f.warmups.map((w) => warmupCard(f, w)),
+  ]);
+  section.addEventListener("toggle", () => { warmupsOpen = section.open; });
+  return section;
+}
+
+function warmupCard(f, w) {
+  const key = `${f.name}#${w.index}`;
+  const head = el("div", { class: "warmup-head" }, [
+    el("span", { class: "warmup-kind" }, KIND_LABEL[w.kind] || w.kind),
+    el("span", { class: "warmup-prompt" }, w.prompt),
+  ]);
+  const body = w.kind === "arrange" ? arrangeBody(f, w, key) : choiceBody(f, w, key);
+  return el("div", { class: "warmup" }, [head, ...body]);
+}
+
+function choiceBody(f, w, key) {
+  const parts = [];
+  if (w.code) parts.push(el("pre", { class: "code" }, w.code));
+  const letters = "ABCDEFGH";
+  const chosen = w.done ? (warmupResult[key]?.chosen ?? null) : warmupChoice[key];
+  parts.push(el("div", { class: "choices" }, w.options.map((option, i) => {
+    let cls = "choice";
+    if (w.done) {
+      if (i === w.done.answer) cls += " right";
+      else if (i === chosen) cls += " wrong";
+    } else if (i === chosen) cls += " selected";
+    return el("button", {
+      class: cls, disabled: !!w.done,
+      onclick: () => { warmupChoice[key] = i; renderPanel(state); },
+    }, [el("span", { class: "letter" }, letters[i]), el("div", {}, optionContent(option))]);
+  })));
+  if (w.done) {
+    parts.push(el("div", { class: `verdict ${w.done.correct ? "ok" : "no"}` },
+      w.done.correct ? `✔ Correct! +${w.done.xp} XP` : "✘ Not quite. The right answer is marked in green."));
+    parts.push(el("p", { class: "why" }, w.done.explanation));
+  } else {
+    parts.push(el("button", {
+      class: "btn primary small", disabled: chosen == null,
+      onclick: () => lockIn(f.name, w.index, key),
+    }, chosen == null ? "Pick an answer first" : "🔒 Lock in my answer"));
+  }
+  return parts;
+}
+
+function arrangeBody(f, w, key) {
+  if (!warmupOrder[key] || warmupOrder[key].length !== w.lines.length) warmupOrder[key] = w.lines.map((_, i) => i);
+  const order = warmupOrder[key];
+  const solved = !!w.done;
+  const move = (from, to) => { const o = warmupOrder[key]; [o[from], o[to]] = [o[to], o[from]]; renderPanel(state); };
+  const lineRows = (solved ? w.lines.map((_, i) => i) : order).map((lineIndex, position, all) =>
+    el("div", { class: "arrange-line" }, [
+      solved ? null : el("button", { title: "Move up", disabled: position === 0, onclick: () => move(position, position - 1) }, "▲"),
+      solved ? null : el("button", { title: "Move down", disabled: position === all.length - 1, onclick: () => move(position, position + 1) }, "▼"),
+      el("code", {}, w.lines[lineIndex]),
+    ]));
+  const parts = [el("div", { class: `arrange${solved ? " solved" : ""}` }, [
+    w.before ? el("pre", {}, w.before) : null,
+    ...lineRows,
+    w.after ? el("pre", {}, w.after) : null,
+  ])];
+  const last = warmupResult[key];
+  if (solved) {
+    parts.push(el("div", { class: "verdict ok" }, `✔ Solved! +${w.done.xp} XP`));
+    parts.push(el("p", { class: "why" }, w.done.explanation));
+  } else {
+    if (last && !last.correct && last.outcome) {
+      parts.push(el("div", { class: "outcome" }, [
+        el("b", {}, "Not yet. With this order: "),
+        ...optionContent(last.outcome),
+        el("div", { class: "muted" }, "Move the lines and try again: there's no penalty for trying."),
+      ]));
+    }
+    parts.push(el("button", {
+      class: "btn primary small", disabled: !!warmupBusy[key],
+      onclick: () => checkOrder(f.name, w.index, key),
+    }, warmupBusy[key] ? "Compiling…" : "▶ Compile and run this order"));
+  }
+  return parts;
+}
+
+async function lockIn(name, index, key) {
+  const choice = warmupChoice[key];
+  try {
+    const feedback = await post("/api/warmup", JSON.stringify({ exercise: name, index, choice }));
+    warmupResult[key] = { ...feedback, chosen: choice };
+    await refresh();
+  } catch (e) { toast("⚠️", e.message); }
+}
+
+async function checkOrder(name, index, key) {
+  warmupBusy[key] = true;
+  renderPanel(state);
+  try {
+    const feedback = await post("/api/warmup", JSON.stringify({ exercise: name, index, order: warmupOrder[key] }));
+    warmupResult[key] = feedback;
+  } catch (e) { toast("⚠️", e.message); }
+  warmupBusy[key] = false;
+  renderPanel(state);
+  await refresh();
 }
 
 /** The plain-English "what's wrong" box, built from the server's diagnosis of the first problem. */
@@ -704,6 +862,10 @@ function celebrate(events) {
       modalQueue.push({ icon: "🏁", title: "Chapter cleared!", text: `${e.title} · +${e.bonus} XP bonus` });
     } else if (e.kind === "badge") {
       modalQueue.push({ icon: "🏅", title: `New badge: ${e.name}`, text: e.description });
+    } else if (e.kind === "bonus") {
+      floatXp(e.amount);
+      toast(`+${e.amount} XP`, e.what);
+      confetti(40);
     } else if (e.kind === "level_up") {
       modalQueue.push({ icon: "⭐", title: `Level ${e.level}!`, text: `You are now a ${e.title}.` });
     }

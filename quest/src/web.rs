@@ -21,6 +21,7 @@ use colored::Colorize;
 use serde_json::json;
 
 use crate::engine::{self, Game, Shared};
+use crate::warmup;
 
 const PAGE: &str = include_str!("../assets/index.html");
 const TOKEN_PLACEHOLDER: &str = "__QUEST_TOKEN__";
@@ -176,6 +177,22 @@ fn handle(mut stream: TcpStream, server: &Server) -> io::Result<()> {
             if request.header("x-quest-token") != Some(server.token.as_str()) {
                 return respond(&mut stream, "403 Forbidden", "text/plain", b"bad token");
             }
+            if action == "/api/warmup" {
+                return match answer_warmup(server, &request.body) {
+                    Ok(value) => respond(
+                        &mut stream,
+                        "200 OK",
+                        "application/json",
+                        value.to_string().as_bytes(),
+                    ),
+                    Err(message) => respond(
+                        &mut stream,
+                        "400 Bad Request",
+                        "application/json",
+                        json!({ "error": message }).to_string().as_bytes(),
+                    ),
+                };
+            }
             let argument = request.body.trim();
             let mut game = server.game.lock().expect("game lock");
             let result = match action {
@@ -206,6 +223,69 @@ fn handle(mut stream: TcpStream, server: &Server) -> io::Result<()> {
         }
         _ => respond(&mut stream, "404 Not Found", "text/plain", b"not found"),
     }
+}
+
+/// `{"exercise": "basics1", "index": 0, "choice": 2}` for predict/hypothesis,
+/// `{"exercise": "basics3", "index": 0, "order": [3, 0, 1, 2]}` for arrange.
+fn answer_warmup(server: &Server, body: &str) -> Result<serde_json::Value, String> {
+    let body: serde_json::Value =
+        serde_json::from_str(body).map_err(|_| "invalid request".to_string())?;
+    let name = body["exercise"].as_str().ok_or("missing exercise")?;
+    let index = body["index"].as_u64().ok_or("missing index")? as usize;
+
+    if let Some(choice) = body["choice"].as_u64() {
+        let feedback =
+            server
+                .game
+                .lock()
+                .expect("game lock")
+                .answer_choice(name, index, choice as usize)?;
+        return serde_json::to_value(feedback).map_err(|e| e.to_string());
+    }
+
+    let order: Vec<usize> = body["order"]
+        .as_array()
+        .ok_or("missing order")?
+        .iter()
+        .map(|v| v.as_u64().map(|n| n as usize))
+        .collect::<Option<_>>()
+        .ok_or("invalid order")?;
+    let job = server
+        .game
+        .lock()
+        .expect("game lock")
+        .arrange_job(name, index, &order)?;
+    // Compile without holding the lock: this takes a few seconds. The first time,
+    // the solution is compiled too, on a second thread at the same time.
+    let (attempt, expected) = std::thread::scope(|scope| {
+        let solution = job.expected.is_none().then(|| {
+            scope.spawn(|| warmup::outcome(&job.root, &job.solution).map_err(|e| e.to_string()))
+        });
+        let attempt = warmup::outcome(&job.root, &job.attempt).map_err(|e| e.to_string());
+        let expected = match (solution, &job.expected) {
+            (Some(handle), _) => handle
+                .join()
+                .unwrap_or_else(|_| Err("compiler thread crashed".to_string())),
+            (None, Some(cached)) => Ok(cached.clone()),
+            (None, None) => Err("no solution output".to_string()),
+        };
+        (attempt, expected)
+    });
+    let (attempt, expected) = (attempt?, expected?);
+    if job.expected.is_none() {
+        server
+            .game
+            .lock()
+            .expect("game lock")
+            .remember_solution_outcome(name, index, expected.clone());
+    }
+    let correct = attempt == expected && expected.starts_with("Prints:");
+    let feedback = server
+        .game
+        .lock()
+        .expect("game lock")
+        .finish_arrange(name, index, attempt, correct)?;
+    serde_json::to_value(feedback).map_err(|e| e.to_string())
 }
 
 fn read_request(stream: &mut TcpStream) -> io::Result<Option<Request>> {

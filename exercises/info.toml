@@ -76,6 +76,14 @@ Replace the word World with Ferris, so it says String::from("Hello, Ferris!"), a
 Then delete the line // I AM NOT DONE and save again.
 """
 
+[[exercise.warmup]]
+kind = "predict"
+prompt = "Warm-up: what does this little program print? Pick an answer and lock it in. You get one shot at the XP."
+snippet = "warmups/tutorial1_predict.rs"
+options = ["Prints:\nHello, Ferris!\nFerris has 10 legs", "Prints:\nHello, {name}!\nFerris has 8 + 2 legs", "It doesn't compile"]
+answer = 0
+explanation = "Inside the quotes, {name} is replaced by the variable name, and each {} is filled with the next value after the text. 8 + 2 is calculated first, so legs is 10. In C# you'd write $\"Hello, {name}!\": same idea, without the $."
+
 [[exercise]]
 name = "tutorial2"
 chapter = "00_tutorial"
@@ -85,6 +93,14 @@ hint = """
 The compiler says it can't find `nmae`: that's a typo. The function's parameter is called `name`.
 Change nmae into name on the format! line and save.
 """
+
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you fix anything: why do you think this exercise fails? Commit to a guess, then check the 🧭 box."
+options = ["Rust doesn't know anything called nmae: it's a typo for the parameter name", "A format! line must end with a semicolon", "The code runs, but the test expects a different greeting"]
+answer = 0
+expect_error = "E0425"
+explanation = "The compiler stops at nmae because nothing with that name exists (error E0425). Code that doesn't compile never runs, so the tests don't run either. And the last line of a function has no semicolon on purpose: it's the value the function returns."
 
 [[exercise]]
 name = "tutorial3"
@@ -98,6 +114,12 @@ Lock 2: `loses` is a typo for the parameter `losses`.
 Lock 3: a loss costs 1 point, but the code subtracts `losses * 2`. Make it subtract `losses`.
 """
 
+[[exercise.warmup]]
+kind = "arrange"
+prompt = "Put these lines in an order that compiles and prints: Score: 5"
+snippet = "warmups/tutorial3_arrange.rs"
+explanation = "A variable must exist before you use it, so each line needs the one above it: wins, then points, then score, then println!. Rust runs a function top to bottom, just like C#."
+
 # ─── 01 Basics ───────────────────────────────────────────────────────────────
 
 [[exercise]]
@@ -110,6 +132,14 @@ Read the compiler error: it tells you exactly which binding needs to change.
 `let x = 0;` can never change. `let mut x = 0;` can.
 """
 
+[[exercise.warmup]]
+kind = "predict"
+prompt = "A let binding can't change... so what happens here?"
+snippet = "warmups/basics1_predict.rs"
+options = ["Prints:\nLevel 20", "Prints:\nLevel 1", "It doesn't compile"]
+answer = 0
+explanation = "Each let level = ... creates a brand-new variable that reuses the name and hides the old one. That's called shadowing: nothing is changed, so no mut is needed. C# doesn't allow it within one scope; in Rust it's common, for example to turn text into a number under the same name."
+
 [[exercise]]
 name = "basics2"
 chapter = "01_basics"
@@ -121,6 +151,22 @@ sign: a trailing `;` turns the if-expression into a statement that returns ().
 average: `i64::from(*v)` turns an &i32 into an i64; `values.len() as i64` turns
 the usize into an i64; and `as i32` converts the result back.
 """
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "Blocks are expressions too. What does this print?"
+snippet = "warmups/basics2_predict_block.rs"
+options = ["Prints:\n15 XP", "Prints:\n10 XP", "It doesn't compile"]
+answer = 0
+explanation = "A { ... } block evaluates to its last expression (the one without a semicolon), so xp becomes 10 + 5. base and bonus only exist inside the block. Think of a C# switch expression, but it works for any block."
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "One tiny character. What happens?"
+snippet = "warmups/basics2_predict_semicolon.rs"
+options = ["Prints:\n8", "Prints:\n0", "It doesn't compile"]
+answer = 2
+explanation = "x * 2; ends with a semicolon, so it's a statement: its value is thrown away and the body produces () (Rust's void). The signature promises an i32, so the compiler refuses (error E0308) and suggests removing the semicolon."
 
 [[exercise]]
 name = "basics3"
@@ -138,6 +184,12 @@ and finish with `match unit { "C" => format!(...), "F" => format!(...), _ => ...
 `{value:.1}` formats with one decimal, like `{value:F1}` in C#.
 """
 
+[[exercise.warmup]]
+kind = "arrange"
+prompt = "A mini thermostat. Put the lines in an order that compiles and prints: C:20 is 68.0°F"
+snippet = "warmups/basics3_arrange.rs"
+explanation = "Each line needs the one before it: split the reading, parse the number, convert it, print it. .unwrap() means \"I'm sure this works, crash if it doesn't\". The boss teaches you to handle failure properly instead."
+
 # ─── 02 Ownership ────────────────────────────────────────────────────────────
 
 [[exercise]]
@@ -150,6 +202,22 @@ hint = """
 Let the function borrow instead: `fn total_length(words: &[String])` and call it
 with `total_length(&words)`. Do the same for `shout`: take `&str`, pass `&message`.
 """
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "In C#, b = a gives you two references to one string. What does Rust do?"
+snippet = "warmups/ownership1_predict_move.rs"
+options = ["Prints:\ncrab\ncrab", "Prints:\ncrab", "It doesn't compile"]
+answer = 2
+explanation = "let b = a; moves the String: b is the new owner and a can't be used any more. Rust checks this at compile time (error E0382), so nothing runs at all. Use &a to lend it, or a.clone() for a second copy."
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "Same shape, but with a number. What now?"
+snippet = "warmups/ownership1_predict_copy.rs"
+options = ["Prints:\n42 42", "It doesn't compile", "Prints:\n42"]
+answer = 0
+explanation = "Small, simple values like integers are Copy: assigning one copies the value, like a C# value type (struct). Only types that own memory or other resources, like String and Vec, move."
 
 [[exercise]]
 name = "ownership2"
@@ -164,6 +232,14 @@ reallocate and leave `first` dangling). Clone the name you want to keep:
 `let first = names[0].clone();`. Or print it before you push.
 """
 
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Look at add_and_count only. Before you fix it: why does Rust refuse it?"
+options = ["first still borrows the Vec while push wants to change it", "A Vec<String> can only hold two names", "name should be a String, not a &str"]
+answer = 0
+expect_error = "E0502"
+explanation = "first is a reference into the Vec. push may move the Vec's contents to a bigger block of memory, which would leave first pointing at freed memory. So Rust allows many readers or one writer at a time (error E0502). C# only catches a similar mistake at runtime: \"Collection was modified\"."
+
 [[exercise]]
 name = "ownership3"
 chapter = "02_ownership"
@@ -176,6 +252,14 @@ Make `summarize` take `&Order`, and make `most_items` take `&[Order]` and iterat
 with `for order in orders` (which now yields `&Order`).
 At the end you need an owned String from a borrowed order: `best.customer.clone()`.
 """
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "C# lists are references; Rust's .clone() makes a real copy. What does this print?"
+snippet = "warmups/ownership3_predict_clone.rs"
+options = ["Prints:\n2 1", "Prints:\n2 2", "It doesn't compile"]
+answer = 0
+explanation = ".clone() makes an independent copy, so pushing to names doesn't touch copy. In C#, var copy = names; would give a second reference to the same list (2 2). In Rust that can't happen by accident: you move, borrow, or clone, always explicitly."
 
 # ─── 03 Types ────────────────────────────────────────────────────────────────
 

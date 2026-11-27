@@ -71,6 +71,7 @@ Whenever your code doesn't pass, the **🧭 What's wrong** box explains the firs
 | Mechanic | Details |
 | --- | --- |
 | **XP** | Each exercise is worth 10–40 XP. Bosses are worth 40–100. |
+| **Warm-ups 🎯** | Bonus questions next to an exercise, in the browser game: 🔮 *predict* what a snippet does, 🔎 *guess why* an exercise fails before you fix it, or 🧩 *arrange* shuffled lines into a program that works. Predictions are one shot: think first, then lock in. Every answer is checked against the real compiler. |
 | **Bosses 👹** | The last exercise of each chapter is a bigger problem that combines everything in the chapter. |
 | **Chapter bonus** | Clearing a chapter earns +25 XP and that chapter's badge. |
 | **Hints 💡** | The 💡 Hint button (or `cargo quest hint`). A hint halves that exercise's XP, so try first. |

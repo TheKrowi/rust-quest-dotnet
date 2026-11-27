@@ -48,6 +48,14 @@ pub struct Progress {
     pub bonus_xp: u32,
     /// Days (since 1970-01-01, UTC) on which you completed something.
     pub active_days: BTreeSet<u64>,
+    /// Answered warm-ups, keyed "exercise#index".
+    pub warmups: BTreeMap<String, WarmupRecord>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WarmupRecord {
+    pub correct: bool,
+    pub xp: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -79,6 +87,15 @@ pub enum Reward {
         level: usize,
         title: &'static str,
     },
+    /// Bonus XP from a warm-up question.
+    Bonus {
+        what: String,
+        amount: u32,
+    },
+}
+
+pub fn warmup_key(exercise: &str, index: usize) -> String {
+    format!("{exercise}#{index}")
 }
 
 pub struct Level {
@@ -141,7 +158,54 @@ impl Progress {
     }
 
     pub fn total_xp(&self) -> u32 {
-        self.completed.values().map(|c| c.xp).sum::<u32>() + self.bonus_xp
+        self.completed.values().map(|c| c.xp).sum::<u32>()
+            + self.bonus_xp
+            + self.warmups.values().map(|w| w.xp).sum::<u32>()
+    }
+
+    /// Records a warm-up answer. Returns the rewards, or None if this warm-up
+    /// was already answered (XP is only ever awarded once).
+    ///
+    /// Warm-up XP is a bonus on top of the course: `max_xp` (and so the level
+    /// thresholds) doesn't include it, so terminal-only players aren't held back.
+    pub fn record_warmup(
+        &mut self,
+        catalog: &Catalog,
+        key: &str,
+        what: &str,
+        correct: bool,
+        xp: u32,
+        today: u64,
+    ) -> Option<Vec<Reward>> {
+        if self.warmups.contains_key(key) {
+            return None;
+        }
+        let max_xp = catalog.max_xp();
+        let level_before = level_for(self.total_xp(), max_xp).number;
+        let amount = if correct { xp } else { 0 };
+        self.warmups.insert(
+            key.to_string(),
+            WarmupRecord {
+                correct,
+                xp: amount,
+            },
+        );
+        let mut rewards = Vec::new();
+        if amount > 0 {
+            self.active_days.insert(today);
+            rewards.push(Reward::Bonus {
+                what: what.to_string(),
+                amount,
+            });
+            let level_after = level_for(self.total_xp(), max_xp);
+            if level_after.number > level_before {
+                rewards.push(Reward::LevelUp {
+                    level: level_after.number,
+                    title: level_after.title,
+                });
+            }
+        }
+        Some(rewards)
     }
 
     /// The first exercise, in course order, that isn't done yet.
@@ -300,6 +364,7 @@ mod tests {
             xp,
             boss,
             hint: String::new(),
+            warmup: Vec::new(),
         }
     }
 
@@ -384,5 +449,49 @@ mod tests {
         let top = level_for(1000, 1000);
         assert_eq!(top.title, "Certified Rustacean");
         assert_eq!(top.next_xp, None);
+    }
+
+    #[test]
+    fn warmup_xp_is_awarded_once() {
+        let catalog = catalog();
+        let mut progress = Progress::default();
+        let first = progress.record_warmup(&catalog, "a#0", "warm-up", true, 5, 1);
+        assert_eq!(
+            first.unwrap()[0],
+            Reward::Bonus {
+                what: "warm-up".to_string(),
+                amount: 5
+            }
+        );
+        assert!(
+            progress
+                .record_warmup(&catalog, "a#0", "warm-up", true, 5, 1)
+                .is_none()
+        );
+        assert_eq!(progress.total_xp(), 5);
+    }
+
+    #[test]
+    fn a_wrong_answer_locks_the_warmup_without_xp() {
+        let catalog = catalog();
+        let mut progress = Progress::default();
+        let rewards = progress.record_warmup(&catalog, "a#1", "warm-up", false, 5, 1);
+        assert_eq!(rewards, Some(Vec::new()));
+        assert!(
+            progress
+                .record_warmup(&catalog, "a#1", "warm-up", true, 5, 1)
+                .is_none()
+        );
+        assert_eq!(progress.total_xp(), 0);
+    }
+
+    #[test]
+    fn saves_from_before_warmups_still_load() {
+        // The exact shape version 0.1 wrote.
+        let old = r#"{"player":"Ada","completed":{"basics1":{"xp":10,"day":20784,"hinted":false}},
+            "hinted":[],"badges":[],"bonus_xp":0,"active_days":[20784]}"#;
+        let progress: Progress = serde_json::from_str(old).unwrap();
+        assert!(progress.warmups.is_empty());
+        assert_eq!(progress.total_xp(), 10);
     }
 }

@@ -13,9 +13,10 @@ use std::time::Duration;
 
 use serde::Serialize;
 
-use crate::catalog::{Catalog, Exercise, NOT_DONE_MARKER};
+use crate::catalog::{Catalog, Exercise, NOT_DONE_MARKER, Warmup, WarmupKind};
 use crate::diagnose::{self, Diagnosis};
 use crate::progress::{self, GLOBAL_BADGES, LEVELS, Progress, Reward};
+use crate::warmup::{self, Arrangement};
 use crate::{EXERCISES_DIR, runner};
 
 pub type Shared = Arc<Mutex<Game>>;
@@ -54,6 +55,8 @@ pub struct Game {
     /// The (exercise, file contents hash) that `status` describes.
     checked: Option<(String, Option<u64>)>,
     recheck: bool,
+    /// Arrange puzzles: what each solution prints, keyed "exercise#index".
+    solution_outcomes: std::collections::BTreeMap<String, String>,
 }
 
 /// What the checker thread needs to run one check without holding the lock.
@@ -84,6 +87,7 @@ impl Game {
             version: 1,
             checked: None,
             recheck: false,
+            solution_outcomes: Default::default(),
         })
     }
 
@@ -228,6 +232,217 @@ impl Game {
         self.version
     }
 
+    fn push_rewards(&mut self, rewards: Vec<Reward>) {
+        for reward in rewards {
+            self.events.push(Event {
+                id: self.next_event_id,
+                reward,
+            });
+            self.next_event_id += 1;
+        }
+    }
+
+    fn warmup(&self, name: &str, index: usize) -> Result<&Warmup, String> {
+        self.catalog
+            .find(name)
+            .and_then(|e| e.warmup.get(index))
+            .ok_or_else(|| format!("no warm-up {index} for `{name}`"))
+    }
+
+    /// Answers a predict or hypothesis warm-up. The first answer counts.
+    pub fn answer_choice(
+        &mut self,
+        name: &str,
+        index: usize,
+        choice: usize,
+    ) -> Result<Feedback, String> {
+        let warmup = self.warmup(name, index)?.clone();
+        if warmup.kind == WarmupKind::Arrange {
+            return Err("this warm-up is an arrange puzzle".to_string());
+        }
+        if choice >= warmup.options.len() {
+            return Err("no such option".to_string());
+        }
+        let correct = choice == warmup.answer;
+        let key = progress::warmup_key(name, index);
+        let what = format!("{name} warm-up");
+        let rewards = self.progress.record_warmup(
+            &self.catalog,
+            &key,
+            &what,
+            correct,
+            warmup.xp,
+            progress::today(),
+        );
+        if let Some(rewards) = rewards {
+            self.progress.save(&self.root).map_err(|e| e.to_string())?;
+            self.push_rewards(rewards);
+        }
+        self.bump();
+        Ok(Feedback {
+            correct,
+            explanation: warmup.explanation,
+            answer: Some(warmup.answer),
+            solution: Vec::new(),
+            outcome: None,
+        })
+    }
+
+    /// What the server needs to check an arrange attempt without holding the lock.
+    pub fn arrange_job(
+        &self,
+        name: &str,
+        index: usize,
+        submitted: &[usize],
+    ) -> Result<ArrangeJob, String> {
+        let warmup = self.warmup(name, index)?;
+        if warmup.kind != WarmupKind::Arrange {
+            return Err("this warm-up isn't an arrange puzzle".to_string());
+        }
+        let arrangement = self.arrangement(warmup)?;
+        let presented = self.presented_order(name, index, arrangement.lines.len());
+        let mut seen = vec![false; presented.len()];
+        let mut order = Vec::new();
+        for &position in submitted {
+            if position >= presented.len() || std::mem::replace(&mut seen[position], true) {
+                return Err("submit every line exactly once".to_string());
+            }
+            order.push(presented[position]);
+        }
+        if order.len() != presented.len() {
+            return Err("submit every line exactly once".to_string());
+        }
+        Ok(ArrangeJob {
+            root: self.root.clone(),
+            attempt: arrangement.assemble(&order),
+            solution: arrangement.assemble(&(0..arrangement.lines.len()).collect::<Vec<_>>()),
+            expected: self
+                .solution_outcomes
+                .get(&progress::warmup_key(name, index))
+                .cloned(),
+        })
+    }
+
+    /// The order in which a puzzle's lines are shown (and submitted positions are read):
+    /// shuffled until solved, then in solution order.
+    fn presented_order(&self, name: &str, index: usize, len: usize) -> Vec<usize> {
+        let key = progress::warmup_key(name, index);
+        if self.progress.warmups.contains_key(&key) {
+            (0..len).collect()
+        } else {
+            warmup::shuffled_order(len, &key)
+        }
+    }
+
+    /// Caches what the solution of an arrange puzzle prints, so later attempts compile once.
+    pub fn remember_solution_outcome(&mut self, name: &str, index: usize, outcome: String) {
+        self.solution_outcomes
+            .insert(progress::warmup_key(name, index), outcome);
+    }
+
+    /// Records a checked arrange attempt. Only a solved puzzle is recorded,
+    /// so you can keep trying until it works.
+    pub fn finish_arrange(
+        &mut self,
+        name: &str,
+        index: usize,
+        outcome: String,
+        correct: bool,
+    ) -> Result<Feedback, String> {
+        let warmup = self.warmup(name, index)?.clone();
+        if correct {
+            let key = progress::warmup_key(name, index);
+            let what = format!("{name} puzzle");
+            if let Some(rewards) = self.progress.record_warmup(
+                &self.catalog,
+                &key,
+                &what,
+                true,
+                warmup.xp,
+                progress::today(),
+            ) {
+                self.progress.save(&self.root).map_err(|e| e.to_string())?;
+                self.push_rewards(rewards);
+            }
+            self.bump();
+        }
+        Ok(Feedback {
+            correct,
+            explanation: if correct {
+                warmup.explanation
+            } else {
+                String::new()
+            },
+            answer: None,
+            solution: Vec::new(),
+            outcome: Some(outcome),
+        })
+    }
+
+    fn arrangement(&self, warmup: &Warmup) -> Result<Arrangement, String> {
+        let snippet = warmup.snippet.as_deref().ok_or("missing snippet")?;
+        let source =
+            fs::read_to_string(self.root.join(snippet)).map_err(|e| format!("{snippet}: {e}"))?;
+        Arrangement::parse(&source).ok_or_else(|| format!("{snippet} has no arrange markers"))
+    }
+
+    fn warmup_views(&self, exercise: &Exercise) -> Vec<WarmupView> {
+        exercise
+            .warmup
+            .iter()
+            .enumerate()
+            .map(|(index, warmup)| {
+                let record = self
+                    .progress
+                    .warmups
+                    .get(&progress::warmup_key(&exercise.name, index));
+                let mut view = WarmupView {
+                    index,
+                    kind: warmup.kind,
+                    prompt: warmup.prompt.clone(),
+                    xp: warmup.xp,
+                    code: None,
+                    options: warmup.options.clone(),
+                    before: None,
+                    after: None,
+                    lines: Vec::new(),
+                    done: record.map(|r| WarmupDone {
+                        correct: r.correct,
+                        xp: r.xp,
+                        explanation: warmup.explanation.clone(),
+                        answer: (warmup.kind != WarmupKind::Arrange).then_some(warmup.answer),
+                    }),
+                };
+                match warmup.kind {
+                    WarmupKind::Predict => {
+                        view.code = warmup
+                            .snippet
+                            .as_deref()
+                            .and_then(|s| fs::read_to_string(self.root.join(s)).ok())
+                            .map(|s| s.replace("\r\n", "\n").trim_end().to_string());
+                    }
+                    WarmupKind::Arrange => {
+                        if let Ok(arrangement) = self.arrangement(warmup) {
+                            let order = self.presented_order(
+                                &exercise.name,
+                                index,
+                                arrangement.lines.len(),
+                            );
+                            view.lines = order
+                                .iter()
+                                .map(|&i| arrangement.lines[i].clone())
+                                .collect();
+                            view.before = Some(arrangement.before);
+                            view.after = Some(arrangement.after);
+                        }
+                    }
+                    WarmupKind::Hypothesis => {}
+                }
+                view
+            })
+            .collect()
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         let xp = self.progress.total_xp();
         let level = progress::level_for(xp, self.catalog.max_xp());
@@ -344,6 +559,7 @@ impl Game {
             None => None,
         };
         FocusView {
+            warmups: self.warmup_views(exercise),
             diagnosis,
             problem_url: problem_line.map(|line| vscode_url(&path, line)),
             name: exercise.name.clone(),
@@ -530,6 +746,49 @@ struct FocusView {
     diagnosis: Option<Diagnosis>,
     /// Opens the exercise at the line of that problem.
     problem_url: Option<String>,
+    warmups: Vec<WarmupView>,
+}
+
+/// An arrange attempt, ready to compile outside the lock.
+pub struct ArrangeJob {
+    pub root: PathBuf,
+    pub attempt: String,
+    pub solution: String,
+    /// What the solution prints, if it was already compiled once.
+    pub expected: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct Feedback {
+    correct: bool,
+    explanation: String,
+    answer: Option<usize>,
+    solution: Vec<String>,
+    /// Arrange: what the submitted order did ("Prints: ...", "It doesn't compile").
+    outcome: Option<String>,
+}
+
+#[derive(Serialize)]
+struct WarmupView {
+    index: usize,
+    kind: WarmupKind,
+    prompt: String,
+    xp: u32,
+    code: Option<String>,
+    options: Vec<String>,
+    before: Option<String>,
+    after: Option<String>,
+    /// Arrange: the lines in the order they are presented (shuffled until solved).
+    lines: Vec<String>,
+    done: Option<WarmupDone>,
+}
+
+#[derive(Serialize)]
+struct WarmupDone {
+    correct: bool,
+    xp: u32,
+    explanation: String,
+    answer: Option<usize>,
 }
 
 #[cfg(test)]

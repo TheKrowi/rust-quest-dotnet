@@ -5,6 +5,11 @@
 //! - the exercise contains the NOT DONE marker and the solution doesn't,
 //! - the reference solution passes its tests,
 //! - the exercise as shipped fails (a compile error or a failing test).
+//!
+//! And for every warm-up, against the real compiler:
+//! - predict: the option marked as the answer is exactly what the snippet does,
+//! - arrange: the solution order runs, and the shuffled starting order doesn't,
+//! - hypothesis: the shipped exercise really fails with the expected error code.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,12 +18,14 @@ use std::process::ExitCode;
 
 use colored::Colorize;
 
-use crate::catalog::Catalog;
-use crate::{EXERCISES_DIR, SOLUTIONS_DIR, runner};
+use crate::catalog::{Catalog, Warmup, WarmupKind};
+use crate::warmup::{self, Arrangement};
+use crate::{EXERCISES_DIR, SOLUTIONS_DIR, diagnose, progress, runner};
 
 pub fn verify(root: &Path) -> crate::Result<ExitCode> {
     let catalog = Catalog::load(root)?;
     let mut problems: Vec<String> = Vec::new();
+    let mut shipped_output: BTreeMap<String, String> = BTreeMap::new();
 
     for dir in [EXERCISES_DIR, SOLUTIONS_DIR] {
         let bins = bin_targets(&root.join(dir).join("Cargo.toml"))?;
@@ -90,12 +97,34 @@ pub fn verify(root: &Path) -> crate::Result<ExitCode> {
         }
         let icon = if ok { "✔".green() } else { "✘".red() };
         println!("{icon} {}", exercise.name);
+        shipped_output.insert(exercise.name.clone(), diagnose::strip_ansi(&shipped.output));
+    }
+
+    let mut warmups = 0;
+    for (exercise, index, warmup) in catalog.warmups() {
+        warmups += 1;
+        let label = format!("{} warm-up {index}", exercise.name);
+        let seed = progress::warmup_key(&exercise.name, index);
+        let problem = check_warmup(
+            root,
+            warmup,
+            shipped_output.get(&exercise.name),
+            &label,
+            &seed,
+        )?;
+        let icon = if problem.is_none() {
+            "✔".green()
+        } else {
+            "✘".red()
+        };
+        println!("{icon} {label}");
+        problems.extend(problem);
     }
 
     println!();
     if problems.is_empty() {
         println!(
-            "{} all {} exercises verified",
+            "{} all {} exercises and {warmups} warm-ups verified",
             "✔".green().bold(),
             catalog.exercises.len()
         );
@@ -106,6 +135,70 @@ pub fn verify(root: &Path) -> crate::Result<ExitCode> {
         }
         Ok(ExitCode::FAILURE)
     }
+}
+
+/// Checks a warm-up against the real compiler. Returns a problem, if any.
+fn check_warmup(
+    root: &Path,
+    warmup: &Warmup,
+    shipped_output: Option<&String>,
+    label: &str,
+    seed: &str,
+) -> crate::Result<Option<String>> {
+    let read = |snippet: &Option<String>| -> crate::Result<String> {
+        let snippet = snippet.as_deref().ok_or("missing snippet")?;
+        fs::read_to_string(root.join(snippet)).map_err(|e| format!("{snippet}: {e}").into())
+    };
+    Ok(match warmup.kind {
+        WarmupKind::Predict => {
+            let actual = warmup::outcome(root, &read(&warmup.snippet)?)?;
+            let marked = &warmup.options[warmup.answer];
+            (actual != *marked).then(|| {
+                format!("{label}: the marked answer is {marked:?}, but Rust says {actual:?}")
+            })
+        }
+        WarmupKind::Arrange => match Arrangement::parse(&read(&warmup.snippet)?) {
+            None => Some(format!("{label}: the snippet has no arrange markers")),
+            Some(arrangement) => {
+                let n = arrangement.lines.len();
+                let solved =
+                    warmup::outcome(root, &arrangement.assemble(&(0..n).collect::<Vec<_>>()))?;
+                // The order players start from must not already be a solution.
+                let shuffled = warmup::outcome(
+                    root,
+                    &arrangement.assemble(&warmup::shuffled_order(n, seed)),
+                )?;
+                if !solved.starts_with("Prints:") {
+                    Some(format!(
+                        "{label}: the solution order doesn't run: {solved:?}"
+                    ))
+                } else if shuffled == solved {
+                    Some(format!(
+                        "{label}: the shuffled starting order already works"
+                    ))
+                } else if !warmup
+                    .prompt
+                    .contains(solved.trim_start_matches("Prints:\n"))
+                {
+                    Some(format!(
+                        "{label}: the prompt should quote the real output {:?}",
+                        solved.trim_start_matches("Prints:\n")
+                    ))
+                } else {
+                    None
+                }
+            }
+        },
+        WarmupKind::Hypothesis => {
+            let code = warmup.expect_error.as_deref().unwrap_or_default();
+            match shipped_output {
+                Some(output) if output.contains(&format!("error[{code}]")) => None,
+                _ => Some(format!(
+                    "{label}: the exercise doesn't actually fail with {code}"
+                )),
+            }
+        }
+    })
 }
 
 /// `[[bin]]` name -> path, from a Cargo manifest.

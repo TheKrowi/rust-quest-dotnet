@@ -52,6 +52,38 @@ docs/               the C# → Rust cheat sheet
 
 XP guide: 10–20 for early chapters, 30–40 for later ones; bosses 40–100.
 
+## Adding a warm-up
+
+Warm-ups are bonus questions attached to an exercise in `exercises/info.toml`, shown in the browser game. Add one or more `[[exercise.warmup]]` tables right after the exercise they belong to:
+
+```toml
+[[exercise.warmup]]
+kind = "predict"                         # what does this code do? (one shot)
+prompt = "What does this print?"
+snippet = "warmups/basics1_predict.rs"   # a complete program
+options = ["Prints:\nLevel 20", "Prints:\nLevel 1", "It doesn't compile"]
+answer = 0
+explanation = "Why, in a sentence or three, with a C# comparison if it helps."
+
+[[exercise.warmup]]
+kind = "hypothesis"                      # before fixing the exercise: why does it fail?
+prompt = "Why does Rust refuse this?"
+options = ["...", "...", "..."]
+answer = 0
+expect_error = "E0502"                   # the shipped exercise must really fail with this
+explanation = "..."
+
+[[exercise.warmup]]
+kind = "arrange"                         # put shuffled lines in a working order
+prompt = "Put the lines in an order that prints: Score: 5"
+snippet = "warmups/tutorial3_arrange.rs" # lines to shuffle between // arrange:start and // arrange:end
+explanation = "..."
+```
+
+Predict options use exactly `Prints:\n<output>`, `It doesn't compile` or `It panics`. You don't need to run anything yourself: `cargo quest dev verify` compiles every snippet and fails if the marked answer isn't what Rust really does. It also checks that a hypothesis's error code really occurs, that an arrange puzzle's solution runs and prints the output quoted in the prompt, and that the shuffled starting order isn't already a solution. (If it is, make each line depend on the one before it.)
+
+Write the snippets yourself: about the course's own scenarios, never copied from other courses or sites.
+
 ## Adding a chapter
 
 Add a `[[chapter]]` entry to `info.toml` with an `id` (the folder name), a `title`, the `csharp` concepts it maps onto, and a `badge` name. Every chapter needs at least one boss: `cargo test -p quest` enforces that.
