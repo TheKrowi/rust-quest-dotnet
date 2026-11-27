@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # rust-toolchain.toml picks the toolchain; rustup is preinstalled on GitHub runners.
+      - name: Show toolchain
+        run: rustup show
+
+      - name: Format and lint the runner
+        run: |
+          cargo fmt -p quest --check
+          cargo clippy -p quest --all-targets -- -D warnings
+
+      - name: Test the runner (also validates info.toml)
+        run: cargo test -p quest
+
+      - name: Reference solutions pass
+        run: cargo test --manifest-path solutions/Cargo.toml
+
+      - name: Every exercise is registered, ships broken, and has a passing solution
+        run: cargo quest dev verify

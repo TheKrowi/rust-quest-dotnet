@@ -1,0 +1,3 @@
+# Lets you type `cargo quest` instead of `cargo run -p quest --`.
+[alias]
+quest = "run --quiet --package quest --"

@@ -1,0 +1,7 @@
+# The quest runner is the only workspace member. The exercises and their
+# reference solutions are separate Cargo packages: the exercises are broken
+# on purpose, so they must never be part of a normal `cargo build`.
+[workspace]
+members = ["quest"]
+exclude = ["exercises", "solutions"]
+resolver = "3"

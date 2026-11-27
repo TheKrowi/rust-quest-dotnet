@@ -1,0 +1,3 @@
+target/
+# Your personal XP, badges and streaks. Never commit it.
+.quest-progress.json

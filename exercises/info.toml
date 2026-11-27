@@ -1,0 +1,426 @@
+# The course map. The order here is the order you play in.
+# Exercise files live at exercises/<chapter>/<name>.rs and must also be
+# registered as a [[bin]] in exercises/Cargo.toml and solutions/Cargo.toml.
+# `cargo quest dev verify` checks all of that.
+
+[[chapter]]
+id = "01_basics"
+title = "Hello, Ferris"
+csharp = "var, readonly, implicit conversions, ternaries"
+badge = "Hatchling"
+
+[[chapter]]
+id = "02_ownership"
+title = "Ownership"
+csharp = "reference types, the GC, 'Collection was modified'"
+badge = "Borrow Checker Whisperer"
+
+[[chapter]]
+id = "03_types"
+title = "Structs & Enums"
+csharp = "records, enums, switch expressions, the State pattern"
+badge = "Union Maker"
+
+[[chapter]]
+id = "04_errors"
+title = "No Null, No Throw"
+csharp = "null, ?., ??, exceptions, try/catch"
+badge = "Null Is Dead"
+
+[[chapter]]
+id = "05_collections"
+title = "Collections"
+csharp = "List<T>, Dictionary, SortedDictionary, Span<T>"
+badge = "Dictionary Diplomat"
+
+[[chapter]]
+id = "06_traits"
+title = "Traits & Generics"
+csharp = "interfaces, where T : IComparable, ToString, operators"
+badge = "Trait Tailor"
+
+[[chapter]]
+id = "07_iterators"
+title = "Iterators"
+csharp = "LINQ: Where, Select, Sum, OrderBy, deferred execution"
+badge = "LINQ Refugee"
+
+[[chapter]]
+id = "08_lifetimes"
+title = "Lifetimes"
+csharp = "the GC keeps things alive for you (Rust doesn't)"
+badge = "Time Lord"
+
+[[chapter]]
+id = "09_concurrency"
+title = "Fearless Concurrency"
+csharp = "Task.Run, lock, Interlocked, Channel<T>"
+badge = "Fearless"
+
+# ─── 01 Basics ───────────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "basics1"
+chapter = "01_basics"
+title = "Immutable by default"
+xp = 10
+hint = """
+Read the compiler error: it tells you exactly which binding needs to change.
+`let x = 0;` can never change. `let mut x = 0;` can.
+"""
+
+[[exercise]]
+name = "basics2"
+chapter = "01_basics"
+title = "Everything is an expression"
+xp = 10
+hint = """
+area: convert *before* multiplying, e.g. `u64::from(width) * u64::from(height)`.
+sign: a trailing `;` turns the if-expression into a statement that returns ().
+average: `i64::from(*v)` turns an &i32 into an i64; `values.len() as i64` turns
+the usize into an i64; and `as i32` converts the result back.
+"""
+
+[[exercise]]
+name = "basics3"
+chapter = "01_basics"
+title = "The Thermostat"
+xp = 40
+boss = true
+hint = """
+Start with:
+    let Some((unit, value)) = reading.split_once(':') else {
+        return String::from("invalid");
+    };
+Then parse the number with `match value.trim().parse::<f64>() { Ok(v) => v, Err(_) => return ... }`
+and finish with `match unit { "C" => format!(...), "F" => format!(...), _ => ... }`.
+`{value:.1}` formats with one decimal, like `{value:F1}` in C#.
+"""
+
+# ─── 02 Ownership ────────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "ownership1"
+chapter = "02_ownership"
+title = "Moves"
+xp = 20
+hint = """
+`total_length(words)` *moves* the Vec into the function, so `words` is gone afterwards.
+Let the function borrow instead: `fn total_length(words: &[String])` and call it
+with `total_length(&words)`. Do the same for `shout`: take `&str`, pass `&message`.
+"""
+
+[[exercise]]
+name = "ownership2"
+chapter = "02_ownership"
+title = "Mutable borrows"
+xp = 20
+hint = """
+add_greeting needs `&mut Vec<String>`, the caller needs `let mut names` and
+`add_greeting(&mut names)`.
+add_and_count: while `first` borrows the Vec, you can't push to it (pushing might
+reallocate and leave `first` dangling). Clone the name you want to keep:
+`let first = names[0].clone();`. Or print it before you push.
+"""
+
+[[exercise]]
+name = "ownership3"
+chapter = "02_ownership"
+title = "The Order Desk"
+xp = 60
+boss = true
+hint = """
+`orders[0]` tries to move the first order out of the Vec. Borrow it: `&orders[0]`.
+Make `summarize` take `&Order`, and make `most_items` take `&[Order]` and iterate
+with `for order in orders` (which now yields `&Order`).
+At the end you need an owned String from a borrowed order: `best.customer.clone()`.
+"""
+
+# ─── 03 Types ────────────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "types1"
+chapter = "03_types"
+title = "Records, Rust style"
+xp = 20
+hint = """
+Put `#[derive(Debug, Clone, PartialEq)]` on the struct. That's what a C# record
+generates for you.
+display: `format!("{}.{:02} {}", self.cents / 100, self.cents % 100, self.currency)`.
+times: build a new Money with `Money { cents: ..., currency: self.currency.clone() }`.
+"""
+
+[[exercise]]
+name = "types2"
+chapter = "03_types"
+title = "Enums that carry data"
+xp = 20
+hint = """
+A Rust `match` must cover every variant. Add an arm for `Shape::Triangle { base, height }`.
+For `name`, you can ignore the fields with `Shape::Circle { .. } => "circle"`.
+"""
+
+[[exercise]]
+name = "types3"
+chapter = "03_types"
+title = "The Order State Machine"
+xp = 60
+boss = true
+hint = """
+Match on the pair: `match (order, event) { ... }`.
+Each rule becomes one arm, for example:
+    (Order::Draft { items }, Event::AddItem) => Order::Draft { items: items + 1 },
+    (Order::Draft { items }, Event::Pay { amount_cents }) if items > 0 => ...
+Or-patterns save typing: `(Order::Draft { .. } | Order::Paid { .. }, Event::Cancel { reason })`.
+The last arm `(order, _) => order` returns the order unchanged.
+"""
+
+# ─── 04 Errors ───────────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "errors1"
+chapter = "04_errors"
+title = "Option instead of null"
+xp = 20
+hint = """
+find_user: `users.iter().find(|u| u.id == id)` (FirstOrDefault, but it returns Option).
+email_domain: inside a function that returns Option, `?` means "return None if this is None":
+    let user = find_user(users, id)?;
+    let email = user.email.as_ref()?;
+    let (_, domain) = email.split_once('@')?;
+display_name: `.map(|u| u.name.clone()).unwrap_or_else(|| ...)`, which is Rust's `??`.
+"""
+
+[[exercise]]
+name = "errors2"
+chapter = "04_errors"
+title = "Result instead of exceptions"
+xp = 20
+hint = """
+`part.trim().parse::<i64>()?` returns early with the error, like rethrowing an exception.
+In parse_size, `split_once` gives an Option. Turn it into a Result with
+`.ok_or_else(|| format!("..."))?`. For the numbers, `.map_err(|_| format!("..."))?`
+replaces the ParseIntError with your own String error.
+"""
+
+[[exercise]]
+name = "errors3"
+chapter = "04_errors"
+title = "The Config Loader"
+xp = 60
+boss = true
+hint = """
+Split the work into small helpers that each return Result<_, ConfigError>:
+    fn lookup<'a>(text: &'a str, key: &str) -> Result<&'a str, ConfigError>
+    fn number(raw: &str, key: &str) -> Result<i64, ConfigError>
+Look up both keys first, then parse both, then range-check both: that gives the required order.
+`u16::try_from(value)` fails for anything outside 0..=65535: map that error to OutOfRange.
+Display: `match self { ConfigError::MissingKey(key) => write!(f, "missing key: {key}"), ... }`.
+"""
+
+# ─── 05 Collections ──────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "collections1"
+chapter = "05_collections"
+title = "Vec and slices"
+xp = 20
+hint = """
+clean_readings: push the non-negative values into a new Vec, then `.sort()` and `.dedup()`
+(dedup only removes *adjacent* duplicates, so sort first).
+top_n: `readings.sort_by(|a, b| b.cmp(a));` then return `&readings[..n.min(readings.len())]`.
+insert_sorted: `sorted.binary_search(&value)` returns Ok(index) or Err(insert_position).
+`.unwrap_or_else(|pos| pos)` gives you the position either way.
+"""
+
+[[exercise]]
+name = "collections2"
+chapter = "05_collections"
+title = "HashMap and the entry API"
+xp = 20
+hint = """
+`*counts.entry(word).or_insert(0) += 1;` does lookup-or-insert in a single step.
+most_common: loop over `for (word, &count) in counts` and keep the best `(word.as_str(), count)`.
+For a tie, the alphabetically smaller word wins.
+"""
+
+[[exercise]]
+name = "collections3"
+chapter = "05_collections"
+title = "The Grade Book"
+xp = 60
+boss = true
+hint = """
+BTreeMap is Rust's SortedDictionary: iterating it gives keys in order.
+    let mut by_grade: BTreeMap<char, Vec<&str>> = BTreeMap::new();
+    by_grade.entry(letter(score)).or_default().push(name);
+Then sort each Vec of names, build one line per grade with `names.join(", ")`,
+and join the lines with "\\n".
+"""
+
+# ─── 06 Traits ───────────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "traits1"
+chapter = "06_traits"
+title = "Interfaces are traits"
+xp = 30
+hint = """
+A default method has a body inside the trait:
+    fn describe(&self) -> String { format!("I am {}", self.name()) }
+Implement it with `impl Describe for Robot { fn name(&self) -> String { ... } }`.
+Cat implements both `name` and `describe` to override the default.
+"""
+
+[[exercise]]
+name = "traits2"
+chapter = "06_traits"
+title = "Generic constraints"
+xp = 30
+hint = """
+`>` comes from the PartialOrd trait, so add the bound: `fn largest<T: PartialOrd>(...)`.
+It's PartialOrd rather than Ord because floats are only partially ordered (NaN!).
+Display:
+    impl fmt::Display for Temperature {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(f, "{:.1}°C", self.celsius)
+        }
+    }
+"""
+
+[[exercise]]
+name = "traits3"
+chapter = "06_traits"
+title = "Vector Math"
+xp = 80
+boss = true
+hint = """
+Operator overloading is implementing a trait:
+    impl Add for Vector2 { type Output = Vector2; fn add(self, other: Vector2) -> Vector2 { ... } }
+    impl Mul<f64> for Vector2 { type Output = Vector2; fn mul(self, k: f64) -> Vector2 { ... } }
+    impl From<(f64, f64)> for Vector2 { fn from((x, y): (f64, f64)) -> Self { ... } }
+For Default, add it to the derive list. For Sum:
+    impl Sum for Vector2 { fn sum<I: Iterator<Item = Vector2>>(iter: I) -> Self { iter.fold(...) } }
+"""
+
+# ─── 07 Iterators ────────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "iterators1"
+chapter = "07_iterators"
+title = "LINQ, translated"
+xp = 30
+hint = """
+Where → filter, Select → map, ToList → collect, Sum → sum, Any → any.
+    employees.iter().filter(|e| e.active).map(|e| e.name.clone()).collect()
+For top_earners, collect the references into a Vec<&Employee> first, then
+`sort_by(|a, b| b.salary.cmp(&a.salary))`, `take(n)` and `map(|e| e.name.as_str())`.
+"""
+
+[[exercise]]
+name = "iterators2"
+chapter = "07_iterators"
+title = "Lazy by default"
+xp = 30
+hint = """
+Ranges are iterators: `(1..=n).filter(|x| x % 3 == 0).map(|x| x * x).sum()`.
+Zip: `a.iter().zip(b).map(|(x, y)| x * y).sum()`.
+Select((x, i) => ...) is `enumerate()`, which yields (index, item).
+first_long_upper: drop the `collect()`. Call `.find(...)` directly on the mapped iterator,
+and it stops as soon as it finds a match, just like LINQ's deferred execution.
+"""
+
+[[exercise]]
+name = "iterators3"
+chapter = "07_iterators"
+title = "The Log Analyzer"
+xp = 80
+boss = true
+hint = """
+Write a small `fn parse(line: &str) -> Option<Entry>` that returns None for bad lines
+(use `?` on every step: `parts[4].parse().ok()?`, `parts[5].strip_suffix("ms")?`).
+Then `lines.iter().filter_map(|l| parse(l)).collect::<Vec<_>>()`.
+`max_by_key(|e| e.ms)` finds the slowest entry. A `fold` into a BTreeMap counts per status.
+"""
+
+# ─── 08 Lifetimes ────────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "lifetimes1"
+chapter = "08_lifetimes"
+title = "Who lives longer?"
+xp = 30
+hint = """
+`longest` can return either input, so both must live at least as long as the result:
+    fn longest<'a>(a: &'a str, b: &'a str) -> &'a str
+`strip` only ever returns (part of) `text`, so only `text` needs the lifetime:
+    fn strip<'a>(text: &'a str, prefix: &str) -> &'a str
+"""
+
+[[exercise]]
+name = "lifetimes2"
+chapter = "08_lifetimes"
+title = "Structs that borrow"
+xp = 30
+hint = """
+`struct Highlighter<'a> { text: &'a str }` and `impl<'a> Highlighter<'a> { ... }`.
+The results borrow from the *text*, not from the highlighter, so say so:
+return `Vec<&'a str>` and `Option<&'a str>` instead of the elided `&str`.
+"""
+
+[[exercise]]
+name = "lifetimes3"
+chapter = "08_lifetimes"
+title = "The Zero-Copy Tokenizer"
+xp = 80
+boss = true
+hint = """
+`enum Token<'a> { Number(i64), Ident(&'a str), Op(char) }`.
+Walk the input with `let mut chars = input.char_indices().peekable();` and
+`while let Some(&(start, c)) = chars.peek() { ... }`. Track where a number or
+identifier ends, then slice it: `&input[start..end]`. No String allocations needed!
+For eval: read one operand, then repeatedly read (operator, operand) pairs.
+"""
+
+# ─── 09 Concurrency ──────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "concurrency1"
+chapter = "09_concurrency"
+title = "Threads and move"
+xp = 40
+hint = """
+A spawned thread might outlive the loop, so it can't borrow `n`: use `move || n * n`.
+For borrowing *without* move, scoped threads guarantee to finish before the scope ends:
+    thread::scope(|s| {
+        let handles: Vec<_> = chunks.iter().map(|c| s.spawn(move || ...)).collect();
+        handles.into_iter().map(|h| h.join().unwrap()).sum()
+    })
+"""
+
+[[exercise]]
+name = "concurrency2"
+chapter = "09_concurrency"
+title = "Shared state"
+xp = 40
+hint = """
+Counter: `let counter = Arc::new(Mutex::new(0));`, give each thread its own
+`Arc::clone(&counter)`, and increment with `*counter.lock().unwrap() += 1;`.
+Read the result with `let total = *counter.lock().unwrap();`.
+parallel_sum: Rc's reference count isn't thread-safe. Arc is the atomic version.
+"""
+
+[[exercise]]
+name = "concurrency3"
+chapter = "09_concurrency"
+title = "The Worker Pool"
+xp = 100
+boss = true
+hint = """
+Two channels: one for jobs `(index, String)`, one for results `(index, usize)`.
+Workers share the job receiver through `Arc<Mutex<Receiver<_>>>` and loop:
+    let next = jobs.lock().unwrap().recv();   // the lock is released at the `;`
+    match next { Ok((i, job)) => results.send((i, ...)).unwrap(), Err(_) => break }
+recv() fails once every Sender is dropped: drop yours after sending all jobs,
+and drop your copy of the result Sender, or the final loop never ends.
+"""
