@@ -1,5 +1,5 @@
 # One [[bin]] per exercise, in the same order as info.toml. Run a single one with:
-#   cargo test --manifest-path exercises/Cargo.toml --bin basics1
+#   cargo test --manifest-path exercises/Cargo.toml --bin tutorial1
 [package]
 name = "exercises"
 version = "0.0.0"
@@ -20,6 +20,18 @@ unused_assignments = "allow"
 
 # Not part of the root workspace.
 [workspace]
+
+[[bin]]
+name = "tutorial1"
+path = "00_tutorial/tutorial1.rs"
+
+[[bin]]
+name = "tutorial2"
+path = "00_tutorial/tutorial2.rs"
+
+[[bin]]
+name = "tutorial3"
+path = "00_tutorial/tutorial3.rs"
 
 [[bin]]
 name = "basics1"

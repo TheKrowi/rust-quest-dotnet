@@ -15,9 +15,18 @@ pub const PROGRESS_FILE: &str = ".quest-progress.json";
 /// Extra XP for clearing every exercise in a chapter.
 pub const CHAPTER_BONUS: u32 = 25;
 
+/// Badges that aren't tied to a chapter: (name, how to earn it).
+pub const GLOBAL_BADGES: [(&str, &str); 5] = [
+    ("Clean Hands", "Clear a whole chapter without a single hint"),
+    ("Boss Slayer", "Defeat 3 boss exercises"),
+    ("On Fire", "Practise 3 days in a row"),
+    ("Habit Formed", "Practise 7 days in a row"),
+    ("Ferris' Friend", "Finish every exercise"),
+];
+
 /// Levels are fractions of the maximum XP, so they keep working when
 /// colleagues add new exercises.
-const LEVELS: [(f64, &str); 9] = [
+pub const LEVELS: [(f64, &str); 9] = [
     (0.00, "Garbage Collected"),
     (0.04, "Hello-World Tourist"),
     (0.10, "Borrower"),
@@ -49,7 +58,9 @@ pub struct Completion {
 }
 
 /// Something worth celebrating. An enum with data: C#'s missing discriminated union.
-#[derive(Debug, Clone, PartialEq)]
+/// Serialized for the browser UI as `{"kind": "xp", "exercise": ..., ...}`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Reward {
     Xp {
         exercise: String,

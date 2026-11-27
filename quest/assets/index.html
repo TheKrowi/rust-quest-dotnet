@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rust Quest</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%80%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0e1120;
+    --bg2: #151a2e;
+    --panel: #1a2038;
+    --panel2: #222a48;
+    --line: #2d3660;
+    --text: #e9ecf8;
+    --muted: #98a0c3;
+    --rust: #f74c00;
+    --rust2: #ff8a3d;
+    --gold: #ffc83d;
+    --green: #3ddc84;
+    --red: #ff5d6c;
+    --purple: #a66bff;
+    --cyan: #4dd8ff;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: radial-gradient(1200px 600px at 20% -10%, #1d2550 0%, transparent 60%),
+                radial-gradient(900px 500px at 110% 10%, #3a1a2a 0%, transparent 55%),
+                var(--bg);
+    color: var(--text);
+    font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    display: flex; flex-direction: column;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  code, pre, .mono { font-family: "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: center;
+    padding: 14px 24px; background: rgba(21, 26, 46, .85); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5;
+  }
+  .player { display: flex; align-items: center; gap: 12px; }
+  .avatar { width: 64px; height: 46px; filter: drop-shadow(0 4px 10px rgba(247, 76, 0, .45)); }
+  .avatar svg { width: 100%; height: 100%; }
+  .name { background: none; border: 0; padding: 0; font-weight: 700; font-size: 17px; text-align: left; }
+  .name:hover { color: var(--rust2); }
+  .name-input { background: var(--panel2); border: 1px solid var(--rust2); color: var(--text); border-radius: 8px; padding: 2px 8px; font: inherit; font-weight: 700; width: 200px; }
+  .level { color: var(--muted); font-size: 13px; }
+  .level b { color: var(--gold); }
+  .xp-wrap { min-width: 0; }
+  .xp-label { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .xp-label b { color: var(--gold); font-size: 15px; }
+  .xp-bar { height: 14px; border-radius: 99px; background: #0b0e1b; border: 1px solid var(--line); overflow: hidden; }
+  .xp-fill { height: 100%; width: 0; border-radius: 99px;
+    background: linear-gradient(90deg, var(--rust), var(--gold)); box-shadow: 0 0 14px rgba(255, 200, 61, .5);
+    transition: width .8s cubic-bezier(.2, .9, .2, 1); }
+  .stats { display: flex; gap: 10px; align-items: center; }
+  .stat { display: flex; flex-direction: column; align-items: center; min-width: 74px; padding: 6px 10px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; line-height: 1.2; }
+  .stat b { font-size: 17px; }
+  .stat small { color: var(--muted); font-size: 11px; }
+  button.stat:hover { border-color: var(--gold); }
+  .ghost { background: none; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--muted); }
+  .ghost:hover { color: var(--text); border-color: var(--muted); }
+
+  /* ---------- layout ---------- */
+  main { flex: 1; display: grid; grid-template-columns: minmax(360px, 1fr) minmax(420px, 1.15fr); min-height: 0; }
+  .map { overflow-y: auto; padding: 28px 24px 120px; border-right: 1px solid var(--line); }
+  .panel { overflow-y: auto; padding: 28px 32px 80px; }
+
+  /* ---------- world map ---------- */
+  .chapter { margin: 0 auto 34px; max-width: 520px; }
+  .banner { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; align-items: center;
+    padding: 14px 16px; border-radius: var(--radius); background: linear-gradient(135deg, var(--panel2), var(--panel));
+    border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+  .banner-num { grid-row: span 2; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+    font-weight: 800; font-size: 18px; background: var(--rust); box-shadow: 0 0 0 3px rgba(247, 76, 0, .25); }
+  .banner-title { font-weight: 700; font-size: 17px; }
+  .banner-sub { color: var(--muted); font-size: 12.5px; grid-column: 2; }
+  .banner-side { grid-row: span 2; text-align: right; font-size: 12px; color: var(--muted); }
+  .banner-side .badge-name { display: block; color: var(--muted); }
+  .banner-side .badge-name.earned { color: var(--gold); font-weight: 600; }
+  .chapter.locked .banner { opacity: .55; }
+  .chapter.locked .banner-num { background: #3a4266; box-shadow: none; }
+  .chapter.cleared .banner-num { background: linear-gradient(135deg, var(--gold), var(--rust2)); color: #2a1800; }
+
+  .path { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 26px 0 6px; position: relative; }
+  .path::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 4px; margin-left: -2px;
+    background: repeating-linear-gradient(to bottom, var(--line) 0 10px, transparent 10px 20px); }
+  .stop { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; z-index: 1; }
+  .node { width: 74px; height: 74px; border-radius: 50%; border: 0; display: grid; place-items: center; font-size: 28px;
+    position: relative; transition: transform .15s ease; }
+  .node:hover:not(:disabled) { transform: translateY(-3px) scale(1.04); }
+  .node.boss { width: 96px; height: 96px; font-size: 40px; }
+  .node.done { background: radial-gradient(circle at 35% 30%, #ffe28a, var(--gold) 55%, #c98a00);
+    box-shadow: 0 6px 0 #9a6a00, 0 10px 24px rgba(255, 200, 61, .35); color: #4a3000; font-weight: 900; }
+  .node.current { background: radial-gradient(circle at 35% 30%, #ffb27a, var(--rust) 60%, #b33600);
+    box-shadow: 0 6px 0 #8a2a00, 0 0 0 0 rgba(247, 76, 0, .6); animation: pulse 1.8s infinite; }
+  .node.locked { background: #2a3152; box-shadow: 0 6px 0 #1c2140; color: #6b7399; cursor: not-allowed; font-size: 22px; }
+  .node.boss.current { background: radial-gradient(circle at 35% 30%, #d0a8ff, var(--purple) 55%, #5b2aa8); box-shadow: 0 6px 0 #3f1d78; }
+  .node.boss.locked { background: #2e2650; }
+  .node.focused { outline: 4px solid var(--cyan); outline-offset: 5px; }
+  @keyframes pulse { 0% { box-shadow: 0 6px 0 #8a2a00, 0 0 0 0 rgba(247, 76, 0, .55); }
+                     70% { box-shadow: 0 6px 0 #8a2a00, 0 0 0 18px rgba(247, 76, 0, 0); }
+                     100% { box-shadow: 0 6px 0 #8a2a00, 0 0 0 0 rgba(247, 76, 0, 0); } }
+  .stop-label { font-size: 12.5px; color: var(--muted); max-width: 170px; text-align: center; line-height: 1.3; }
+  .stop.current .stop-label, .stop.focused .stop-label { color: var(--text); font-weight: 600; }
+  .here { position: absolute; top: -34px; left: 50%; transform: translateX(-50%); width: 48px; animation: bob 1.4s ease-in-out infinite; pointer-events: none; }
+  @keyframes bob { 50% { transform: translate(-50%, -6px); } }
+  .hinted-dot { position: absolute; top: 2px; right: 2px; font-size: 14px; }
+
+  /* ---------- exercise panel ---------- */
+  .crumb { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+  .panel h1 { font-size: 28px; margin: 4px 0 10px; line-height: 1.2; }
+  .boss-tag { display: inline-block; vertical-align: middle; margin-left: 8px; font-size: 13px; padding: 3px 10px; border-radius: 99px;
+    background: rgba(166, 107, 255, .18); color: #cfb2ff; border: 1px solid rgba(166, 107, 255, .5); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .chip { font-size: 12.5px; padding: 3px 10px; border-radius: 99px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+  .chip.xp { color: var(--gold); border-color: rgba(255, 200, 61, .4); font-weight: 700; }
+  .chip.solved { color: var(--green); border-color: rgba(61, 220, 132, .4); }
+
+  .status { border-radius: var(--radius); padding: 16px 18px; margin-bottom: 16px; border: 1px solid var(--line); background: var(--panel);
+    display: flex; gap: 14px; align-items: flex-start; }
+  .status .big { font-size: 26px; line-height: 1; }
+  .status h2 { margin: 0 0 2px; font-size: 17px; }
+  .status p { margin: 0; color: var(--muted); }
+  .status code { color: var(--text); background: rgba(255, 255, 255, .08); padding: 1px 6px; border-radius: 6px; }
+  .status.failed { border-color: rgba(255, 93, 108, .45); background: linear-gradient(135deg, rgba(255, 93, 108, .12), var(--panel)); }
+  .status.passed_but_marked { border-color: rgba(61, 220, 132, .6); background: linear-gradient(135deg, rgba(61, 220, 132, .18), var(--panel));
+    animation: glow 1.6s ease-in-out infinite; }
+  .status.solved { border-color: rgba(255, 200, 61, .5); background: linear-gradient(135deg, rgba(255, 200, 61, .14), var(--panel)); }
+  @keyframes glow { 50% { box-shadow: 0 0 24px rgba(61, 220, 132, .35); } }
+  .spinner { width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--rust2); animation: spin .8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--text); text-decoration: none; font-weight: 600; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: linear-gradient(180deg, #2f7dd8, #1f5fb0); border-color: #3b8be6; box-shadow: 0 4px 0 #17437c; }
+  .btn.primary:active { transform: translateY(2px); box-shadow: 0 2px 0 #17437c; }
+  .btn.warn { border-color: rgba(255, 200, 61, .5); color: var(--gold); }
+  .hint { border: 1px dashed rgba(255, 200, 61, .5); background: rgba(255, 200, 61, .06); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 18px; }
+  .hint h3 { margin: 0 0 6px; font-size: 14px; color: var(--gold); }
+  .hint pre { margin: 0; white-space: pre-wrap; font-size: 13.5px; }
+  .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); }
+
+  details.box { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); margin-bottom: 16px; overflow: hidden; }
+  details.box > summary { cursor: pointer; padding: 12px 16px; font-weight: 700; list-style: none; display: flex; justify-content: space-between; }
+  details.box > summary::after { content: "▾"; color: var(--muted); }
+  details.box:not([open]) > summary::after { content: "▸"; }
+  .lesson { margin: 0; padding: 4px 18px 18px; white-space: pre-wrap; font-size: 13.5px; line-height: 1.6; color: #cfd5ee; }
+  .lesson .cs { color: #8fb8ff; }
+  .lesson .rs { color: var(--rust2); }
+  .terminal { margin: 0; padding: 14px 16px 18px; background: #090b14; white-space: pre-wrap; word-break: break-word; font-size: 12.5px; line-height: 1.45; max-height: 60vh; overflow: auto; }
+  .a-b { font-weight: 700; } .a-31, .a-91 { color: #ff6b7a; } .a-32, .a-92 { color: #5ee89a; } .a-33, .a-93 { color: #ffd166; }
+  .a-34, .a-94 { color: #6ea8ff; } .a-35, .a-95 { color: #d48cff; } .a-36, .a-96 { color: #5fe0ff; } .a-90 { color: #7c84a8; }
+
+  /* ---------- "what's wrong" explainer ---------- */
+  .diag { border: 1px solid rgba(77, 216, 255, .45); background: linear-gradient(135deg, rgba(77, 216, 255, .10), var(--panel));
+    border-radius: var(--radius); padding: 16px 18px; margin-bottom: 16px; }
+  .diag h3 { margin: 0 0 10px; font-size: 16px; color: var(--cyan); }
+  .diag-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 10px; margin-bottom: 8px; }
+  .diag-where { background: var(--red); color: #2a0006; font-weight: 800; font-size: 12.5px; padding: 2px 9px; border-radius: 99px; }
+  .diag-msg { font-weight: 600; }
+  .diag-code { color: var(--muted); font-size: 12px; }
+  .diag pre { margin: 6px 0 10px; padding: 8px 12px; border-radius: 10px; background: #090b14; white-space: pre-wrap; font-size: 13px; }
+  .diag-label { color: var(--red); }
+  .diag-help { margin: 8px 0; }
+  .diag-help b { color: var(--green); }
+  .diag pre.diag-fix { border-left: 3px solid var(--green); color: #c9f7dc; }
+  .diag-explain { margin: 8px 0 12px; color: #d6dbf2; }
+  .diag-values { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0 10px; }
+  .diag-values span { color: var(--muted); }
+  .diag-values code { padding: 2px 8px; border-radius: 6px; background: #090b14; }
+  .diag-values code.got { color: #ff9aa5; }
+  .diag-values code.want { color: #7ef0ae; }
+  .diag-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .btn.small { padding: 6px 12px; font-size: 13px; }
+
+  /* ---------- how to play ---------- */
+  .modal.wide { width: min(720px, calc(100vw - 32px)); text-align: left; }
+  .modal.wide h2, .modal.wide .icon { text-align: center; }
+  .modal.wide > button { display: block; margin: 0 auto; }
+  .howto { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 10px; }
+  .howto li { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: start; background: rgba(255, 255, 255, .03);
+    border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .howto .num { font-size: 24px; text-align: center; }
+  .howto b { display: block; }
+  .howto span, .howto-vscode li { color: #cfd5ee; font-size: 14px; }
+  .howto-vscode { border: 1px dashed var(--line); border-radius: 12px; padding: 4px 16px 8px; margin-bottom: 18px; }
+  .howto-vscode h3 { font-size: 15px; margin: 10px 0 4px; }
+  .howto-vscode ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+  .howto-vscode a { color: var(--cyan); }
+
+  /* ---------- overlays ---------- */
+  #toasts { position: fixed; right: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 10px; z-index: 20; }
+  .toast { background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px;
+    padding: 10px 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); animation: toastIn .35s ease-out; min-width: 220px; }
+  .toast b { color: var(--gold); font-size: 18px; margin-right: 6px; }
+  .toast.leaving { animation: toastOut .4s ease-in forwards; }
+  @keyframes toastIn { from { transform: translateY(20px); opacity: 0; } }
+  @keyframes toastOut { to { transform: translateX(40px); opacity: 0; } }
+  .floater { position: fixed; z-index: 21; font-size: 34px; font-weight: 900; color: var(--gold); text-shadow: 0 4px 18px rgba(255, 200, 61, .6);
+    pointer-events: none; animation: floatUp 1.6s ease-out forwards; }
+  @keyframes floatUp { from { transform: translate(-50%, 0) scale(.7); opacity: 0; } 15% { opacity: 1; transform: translate(-50%, -10px) scale(1.1); }
+                       to { transform: translate(-50%, -110px) scale(1); opacity: 0; } }
+
+  .modal-back { position: fixed; inset: 0; background: rgba(5, 7, 15, .72); display: grid; place-items: center; z-index: 30; backdrop-filter: blur(3px); }
+  .modal-back[hidden] { display: none; }
+  .modal { background: linear-gradient(160deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 22px; padding: 28px 32px;
+    width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; text-align: center; box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+    animation: pop .45s cubic-bezier(.2, 1.4, .4, 1); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+  .modal .icon { font-size: 64px; line-height: 1; margin-bottom: 8px; }
+  .modal h2 { margin: 0 0 6px; font-size: 26px; }
+  .modal p { color: var(--muted); margin: 0 0 20px; }
+  .badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; text-align: center; margin: 16px 0 20px; }
+  .badge { padding: 12px 8px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); }
+  .badge .medal { font-size: 30px; }
+  .badge b { display: block; font-size: 13px; margin: 4px 0 2px; }
+  .badge small { color: var(--muted); font-size: 11.5px; display: block; line-height: 1.3; }
+  .badge.locked { opacity: .45; filter: grayscale(1); }
+  .badge.earned { border-color: rgba(255, 200, 61, .5); background: rgba(255, 200, 61, .07); }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+  .offline { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 50; background: #3a1220; border: 1px solid var(--red);
+    color: #ffd0d6; padding: 10px 18px; border-radius: 12px; }
+  .offline[hidden] { display: none; }
+
+  @media (max-width: 980px) {
+    .topbar { grid-template-columns: 1fr; gap: 12px; }
+    .stats { flex-wrap: wrap; }
+    main { grid-template-columns: 1fr; }
+    .map { border-right: 0; border-bottom: 1px solid var(--line); max-height: 55vh; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="player">
+    <div class="avatar" id="avatar"></div>
+    <div>
+      <div id="nameSlot"></div>
+      <div class="level" id="level">&nbsp;</div>
+    </div>
+  </div>
+  <div class="xp-wrap">
+    <div class="xp-label"><span><b id="xp">0</b> XP</span><span id="xpNext"></span></div>
+    <div class="xp-bar"><div class="xp-fill" id="xpFill"></div></div>
+  </div>
+  <div class="stats">
+    <div class="stat" title="Days in a row with a solved exercise">🔥 <b id="streak">0</b><small>day streak</small></div>
+    <div class="stat" title="Boss exercises defeated">👹 <b id="bosses">0/0</b><small>bosses</small></div>
+    <div class="stat" title="Exercises solved">📚 <b id="solved">0/0</b><small>solved</small></div>
+    <button class="stat" id="badgesBtn" title="Your badges">🏅 <b id="badgeCount">0</b><small>badges</small></button>
+    <button class="ghost" id="helpBtn" title="How the game works">❓ How to play</button>
+    <button class="ghost" id="shareBtn" title="Copy a stats card for your team chat">📋 Share</button>
+  </div>
+</header>
+
+<main>
+  <section class="map" id="map" aria-label="Course map"></section>
+  <section class="panel" id="panel" aria-live="polite"></section>
+</main>
+
+<div id="toasts"></div>
+<div class="modal-back" id="modalBack" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<canvas id="confetti"></canvas>
+<div class="offline" id="offline" hidden>The game server stopped. Run <code>cargo quest</code> again, then reload this page.</div>
+
+<script>
+"use strict";
+const TOKEN = "__QUEST_TOKEN__";
+
+const FERRIS = `<svg viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <g stroke="#b83700" stroke-width="4" stroke-linecap="round" fill="none">
+    <path d="M34 58 L20 70 M40 63 L30 78 M86 58 L100 70 M80 63 L90 78"/>
+    <path d="M30 46 Q16 40 18 26 M90 46 Q104 40 102 26"/>
+    <path d="M50 34 L46 16 M70 34 L74 16"/>
+  </g>
+  <path d="M8 22 a11 11 0 1 1 18 -6 l-8 2 z" fill="#f74c00"/>
+  <path d="M112 22 a11 11 0 1 0 -18 -6 l8 2 z" fill="#f74c00"/>
+  <ellipse cx="60" cy="50" rx="36" ry="22" fill="#f74c00"/>
+  <ellipse cx="60" cy="44" rx="28" ry="12" fill="#ff7a33" opacity=".55"/>
+  <circle cx="46" cy="14" r="7" fill="#fff"/><circle cx="74" cy="14" r="7" fill="#fff"/>
+  <circle cx="47.5" cy="15" r="3.4" fill="#111"/><circle cx="75.5" cy="15" r="3.4" fill="#111"/>
+  <path d="M50 54 Q60 62 70 54" stroke="#6b1f00" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+</svg>`;
+
+let state = null;
+let version = -1;
+let lastEventId = null;
+let firstRender = true;
+let lessonOpen = true;
+let rawOpen = false;
+let confirmHintFor = null;
+let editingName = false;
+const modalQueue = [];
+
+const $ = (id) => document.getElementById(id);
+
+function el(tag, attrs = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === false || value == null) continue;
+    if (key === "class") node.className = value;
+    else if (key === "html") node.innerHTML = value;           // only used with trusted, escaped HTML
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of [].concat(children)) {
+    if (child == null || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Turns cargo's ANSI colour codes into spans. Text is escaped first. */
+function ansiToHtml(text) {
+  text = text.replace(/\x1b\[[0-9;?]*[A-La-ln-z]/g, "");   // drop non-colour escape codes
+  const re = /\x1b\[([0-9;]*)m/g;
+  let html = "", last = 0, bold = false, color = null, open = false, match;
+  while ((match = re.exec(text))) {
+    html += escapeHtml(text.slice(last, match.index));
+    last = re.lastIndex;
+    const codes = match[1] === "" ? [0] : match[1].split(";").map(Number);
+    for (let i = 0; i < codes.length; i++) {
+      const c = codes[i];
+      if (c === 0) { bold = false; color = null; }
+      else if (c === 1) bold = true;
+      else if (c === 22) bold = false;
+      else if ((c >= 30 && c <= 37) || (c >= 90 && c <= 97)) color = c;
+      else if (c === 39) color = null;
+      else if (c === 38 && codes[i + 1] === 5) { const n = codes[i + 2]; color = n < 8 ? 30 + n : n < 16 ? 82 + n : null; i += 2; }
+    }
+    if (open) { html += "</span>"; open = false; }
+    const classes = [bold ? "a-b" : "", color ? "a-" + color : ""].filter(Boolean).join(" ");
+    if (classes) { html += `<span class="${classes}">`; open = true; }
+  }
+  html += escapeHtml(text.slice(last));
+  if (open) html += "</span>";
+  return html;
+}
+
+async function post(path, body = "") {
+  const response = await fetch(path, { method: "POST", headers: { "X-Quest-Token": TOKEN, "Content-Type": "text/plain" }, body });
+  const json = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(json.error || response.statusText);
+  return json;
+}
+
+async function refresh() {
+  const response = await fetch("/api/state", { cache: "no-store" });
+  const s = await response.json();
+  if (lastEventId === null) lastEventId = s.last_event_id;   // don't replay old celebrations on reload
+  version = s.version;
+  state = s;
+  render(s);
+  const fresh = s.events.filter((e) => e.id > lastEventId);
+  if (fresh.length) {
+    lastEventId = fresh[fresh.length - 1].id;
+    celebrate(fresh);
+  }
+}
+
+async function poll() {
+  try {
+    const response = await fetch("/api/version", { cache: "no-store" });
+    const v = await response.json();
+    if (v !== version) await refresh();
+    $("offline").hidden = true;
+  } catch (e) {
+    $("offline").hidden = false;
+  }
+  setTimeout(poll, 500);
+}
+
+/* ---------------- rendering ---------------- */
+
+function render(s) {
+  renderTop(s);
+  renderMap(s);
+  renderPanel(s);
+  if (firstRender) {
+    firstRender = false;
+    let seen = false;
+    try { seen = localStorage.getItem("rq-howto-seen") === "1"; localStorage.setItem("rq-howto-seen", "1"); } catch (e) { /* private mode */ }
+    if (!seen && s.solved === 0) showHowToPlay();
+    const stop = document.querySelector(".stop.focused, .stop.current");
+    if (stop) {
+      const map = $("map");
+      const top = stop.getBoundingClientRect().top - map.getBoundingClientRect().top + map.scrollTop;
+      map.scrollTop = Math.max(0, top - map.clientHeight / 3);
+    }
+  }
+}
+
+function renderTop(s) {
+  if (!editingName) {
+    $("nameSlot").replaceChildren(el("button", { class: "name", title: "Click to change your name", onclick: startNameEdit },
+      s.player || "Anonymous Rustacean ✎"));
+  }
+  $("level").replaceChildren(el("b", {}, `Level ${s.level.number}`), ` · ${s.level.title}`);
+  $("xp").textContent = s.xp;
+  if (s.level.next_xp != null) {
+    const span = s.level.next_xp - s.level.min_xp;
+    const pct = span > 0 ? ((s.xp - s.level.min_xp) / span) * 100 : 100;
+    $("xpFill").style.width = Math.max(2, Math.min(100, pct)) + "%";
+    $("xpNext").textContent = `${s.level.next_xp - s.xp} XP to level ${s.level.number + 1}`;
+  } else {
+    $("xpFill").style.width = "100%";
+    $("xpNext").textContent = "Max level. Legend!";
+  }
+  $("streak").textContent = s.streak;
+  $("bosses").textContent = `${s.bosses_defeated}/${s.boss_count}`;
+  $("solved").textContent = `${s.solved}/${s.total}`;
+  $("badgeCount").textContent = `${s.badges.filter((b) => b.earned).length}/${s.badges.length}`;
+}
+
+function startNameEdit() {
+  editingName = true;
+  const input = el("input", { class: "name-input", value: state.player || "", maxlength: "40", placeholder: "Your name" });
+  const finish = async (save) => {
+    if (!editingName) return;
+    editingName = false;
+    if (save && input.value.trim()) {
+      try { await post("/api/name", input.value.trim()); } catch (e) { toast("⚠️", e.message); }
+    }
+    renderTop(state);
+  };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); });
+  input.addEventListener("blur", () => finish(true));
+  $("nameSlot").replaceChildren(input);
+  input.focus();
+  input.select();
+}
+
+function renderMap(s) {
+  const map = $("map");
+  const scroll = map.scrollTop;
+  map.replaceChildren();
+  let index = 0;
+  s.chapters.forEach((chapter, ci) => {
+    const unlocked = chapter.exercises.some((e) => e.state !== "locked");
+    const cleared = chapter.done === chapter.total;
+    const section = el("div", { class: `chapter${unlocked ? "" : " locked"}${cleared ? " cleared" : ""}` }, [
+      el("div", { class: "banner" }, [
+        el("div", { class: "banner-num" }, cleared ? "✓" : String(ci + 1)),
+        el("div", { class: "banner-title" }, chapter.title),
+        el("div", { class: "banner-side" }, [
+          el("span", {}, `${chapter.done}/${chapter.total}`),
+          el("span", { class: `badge-name${chapter.badge_earned ? " earned" : ""}` }, (chapter.badge_earned ? "🏅 " : "🔒 ") + chapter.badge),
+        ]),
+        el("div", { class: "banner-sub" }, "C#: " + chapter.csharp),
+      ]),
+    ]);
+    const path = el("div", { class: "path" });
+    for (const ex of chapter.exercises) {
+      const x = Math.round(Math.sin(index * 1.15) * 95);
+      index++;
+      const icon = ex.state === "done" ? (ex.boss ? "👑" : "✓") : ex.state === "current" ? (ex.boss ? "👹" : "★") : ex.boss ? "👹" : "🔒";
+      const label = ex.state === "locked" ? "Finish the previous exercises to unlock" : `${ex.title} · ${ex.xp} XP`;
+      const node = el("button", {
+        class: `node ${ex.state}${ex.boss ? " boss" : ""}${ex.focused ? " focused" : ""}`,
+        title: label,
+        "aria-label": `${ex.name}: ${ex.title} (${ex.state})`,
+        disabled: ex.state === "locked",
+        onclick: () => focusExercise(ex.name),
+      }, [el("span", {}, icon), ex.hinted && ex.state !== "done" ? el("span", { class: "hinted-dot", title: "Hint used" }, "💡") : null]);
+      const stop = el("div", { class: `stop ${ex.state}${ex.focused ? " focused" : ""}`, style: `transform: translateX(${x}px)` }, [
+        ex.state === "current" ? el("div", { class: "here", html: FERRIS, title: "You are here" }) : null,
+        node,
+        el("div", { class: "stop-label" }, ex.boss ? `BOSS · ${ex.title}` : ex.title),
+      ]);
+      path.append(stop);
+    }
+    section.append(path);
+    map.append(section);
+  });
+  map.append(el("div", { class: "chapter" }, el("div", { class: "banner" }, [
+    el("div", { class: "banner-num" }, "🏆"),
+    el("div", { class: "banner-title" }, "Certified Rustacean"),
+    el("div", { class: "banner-side" }, ""),
+    el("div", { class: "banner-sub" }, "Finish every chapter. Then write an exercise for your colleagues!"),
+  ])));
+  map.scrollTop = scroll;
+}
+
+/** Plain sentences start with a letter; code samples and list items are indented or start with an emoji. */
+const isProse = (line) => /^[A-Za-z(`"'*]/.test(line);
+
+function lessonHtml(text) {
+  // Re-flow prose that the source file hard-wrapped at 80 columns; keep code lines as they are.
+  const lines = [];
+  for (const line of text.split("\n")) {
+    const previous = lines[lines.length - 1];
+    if (previous !== undefined && isProse(line) && isProse(previous)) lines[lines.length - 1] = previous + " " + line;
+    else lines.push(line);
+  }
+  return lines.map((line) => {
+    const safe = escapeHtml(line);
+    if (/^\s*🟦/.test(line)) return `<span class="cs">${safe}</span>`;
+    if (/^\s*🦀/.test(line)) return `<span class="rs">${safe}</span>`;
+    return safe;
+  }).join("\n");
+}
+
+function statusBox(f) {
+  const marker = el("code", {}, "// I AM NOT DONE");
+  switch (f.status) {
+    case "running":
+      return el("div", { class: "status running" }, [el("div", { class: "spinner" }),
+        el("div", {}, [el("h2", {}, "Compiling and running the tests…"), el("p", {}, "This takes a few seconds the first time.")])]);
+    case "failed":
+      return el("div", { class: "status failed" }, [el("div", { class: "big" }, "🛠️"),
+        el("div", {}, [el("h2", {}, "Not passing yet"), el("p", {}, f.diagnosis
+          ? "That's normal: every exercise starts broken. The 🧭 box below explains what to fix. Change the code in your editor and save: the game re-checks by itself."
+          : "Fix the code in your editor and save. The game re-checks automatically. The compiler output below tells you what's wrong.")])]);
+    case "passed_but_marked":
+      return el("div", { class: "status passed_but_marked" }, [el("div", { class: "big" }, "✅"),
+        el("div", {}, [el("h2", {}, "It compiles and every test passes!"), el("p", {}, ["Delete the line ", marker, ` and save to claim your +${f.xp} XP.`])])]);
+    case "solved":
+      return el("div", { class: "status solved" }, [el("div", { class: "big" }, "🏆"),
+        el("div", {}, [el("h2", {}, "Solved"), el("p", {}, "Revisit it as often as you like. Experiments here don't cost anything.")])]);
+    default:
+      return el("div", { class: "status" }, [el("div", { class: "spinner" }), el("div", {}, [el("h2", {}, "Getting ready…")])]);
+  }
+}
+
+function renderPanel(s) {
+  const f = s.focus;
+  const panel = $("panel");
+  const chips = el("div", { class: "chips" }, [
+    el("span", { class: "chip xp" }, f.solved ? `${f.base_xp} XP` : `+${f.xp} XP`),
+    f.hinted && !f.solved ? el("span", { class: "chip" }, "💡 hint used: half XP") : null,
+    f.solved ? el("span", { class: "chip solved" }, "✓ solved") : null,
+    el("span", { class: "chip mono" }, f.path),
+  ]);
+
+  let hintArea = null;
+  if (f.hint) {
+    hintArea = el("div", { class: "hint" }, [el("h3", {}, "💡 Hint"), el("pre", {}, f.hint)]);
+  } else if (confirmHintFor === f.name) {
+    hintArea = el("div", { class: "hint confirm" }, [
+      el("span", {}, `A hint halves this exercise's reward: ${f.base_xp / 2} XP instead of ${f.base_xp}.`),
+      el("button", { class: "btn warn", onclick: () => revealHint(f.name) }, "Show me the hint"),
+      el("button", { class: "btn", onclick: () => { confirmHintFor = null; renderPanel(state); } }, "I'll keep trying"),
+    ]);
+  }
+
+  const lesson = el("details", { class: "box", open: lessonOpen }, [
+    el("summary", {}, "📖 Lesson: the C# you know, the Rust you'll learn"),
+    el("pre", { class: "lesson", html: lessonHtml(f.lesson) }),
+  ]);
+  lesson.addEventListener("toggle", () => { lessonOpen = lesson.open; });
+
+  let output = null;
+  if (f.status === "failed" && f.output) {
+    // With a plain-English explanation above it, the raw output starts collapsed.
+    output = el("details", { class: "box", open: f.diagnosis ? rawOpen : true }, [
+      el("summary", {}, f.diagnosis ? "🖥️ Full compiler & test output" : "🖥️ Compiler & test output"),
+      el("pre", { class: "terminal", html: ansiToHtml(f.output) }),
+    ]);
+    output.addEventListener("toggle", () => { if (f.diagnosis) rawOpen = output.open; });
+  }
+
+  panel.replaceChildren(...[
+    el("div", { class: "crumb" }, `${f.chapter_title} · C#: ${f.csharp}`),
+    el("h1", {}, [f.title, f.boss ? el("span", { class: "boss-tag" }, "👹 BOSS") : null]),
+    chips,
+    statusBox(f),
+    f.diagnosis ? diagnosisCard(f) : null,
+    el("div", { class: "actions" }, [
+      el("a", { class: "btn primary", href: f.vscode_url, title: "Opens the file in VS Code" }, "✏️ Open in VS Code"),
+      el("button", { class: "btn", onclick: () => post("/api/check").catch((e) => toast("⚠️", e.message)) }, "↻ Check now"),
+      f.hint || f.solved ? null : el("button", { class: "btn warn", onclick: () => { confirmHintFor = f.name; renderPanel(state); } }, "💡 Hint"),
+    ]),
+    hintArea,
+    lesson,
+    output,
+  ].filter(Boolean));
+}
+
+/** The plain-English "what's wrong" box, built from the server's diagnosis of the first problem. */
+function diagnosisCard(f) {
+  const d = f.diagnosis;
+  const openAt = (text) => f.problem_url ? el("a", { class: "btn small primary", href: f.problem_url }, text) : null;
+  if (d.kind === "compile_error") {
+    return el("div", { class: "diag" }, [
+      el("h3", {}, "🧭 What's wrong, in plain English"),
+      el("div", { class: "diag-row" }, [
+        el("span", { class: "diag-where" }, d.line ? `Line ${d.line}` : "Compiler error"),
+        el("span", { class: "diag-msg" }, d.message),
+        d.code ? el("code", { class: "diag-code", title: `For the full story, run: rustc --explain ${d.code}` }, d.code) : null,
+      ]),
+      d.source ? el("pre", {}, [d.source, d.label ? el("span", { class: "diag-label" }, `   ← ${d.label}`) : null]) : null,
+      d.help ? el("div", { class: "diag-help" }, [el("b", {}, "Rust suggests: "), d.help,
+        d.suggestion ? el("pre", { class: "diag-fix", title: "The line as Rust suggests writing it" }, d.suggestion) : null]) : null,
+      el("p", { class: "diag-explain" }, d.explanation),
+      el("div", { class: "diag-actions" }, [
+        d.line ? openAt(`✏️ Open line ${d.line} in VS Code`) : null,
+        d.error_count > 1 ? el("span", { class: "muted" }, `This is the first of ${d.error_count} errors. Fix it and save: the game then shows what's left.`) : null,
+      ]),
+    ]);
+  }
+  if (d.kind === "test_failure") {
+    return el("div", { class: "diag" }, [
+      el("h3", {}, "🧭 It compiles! But a test fails"),
+      el("p", { class: "diag-explain" }, d.test
+        ? ["The test ", el("code", {}, d.test), " checks your code and didn't get the answer it wanted."]
+        : "A test checked your code and didn't get the answer it wanted."),
+      d.left != null && d.right != null ? el("div", { class: "diag-values" }, [
+        el("span", {}, "Your code returned"), el("code", { class: "got" }, d.left),
+        el("span", {}, "The test expected"), el("code", { class: "want" }, d.right),
+      ]) : el("pre", {}, d.message),
+      el("p", { class: "diag-explain" }, "Change the code so it gives the expected answer. The tests are at the bottom of the file: reading them tells you exactly what's expected."),
+      el("div", { class: "diag-actions" }, [d.line ? openAt("✏️ Open the failing test") : null]),
+    ]);
+  }
+  return el("div", { class: "diag" }, [
+    el("h3", {}, "🧭 There's still a todo!() placeholder"),
+    el("p", { class: "diag-explain" }, ["`todo!()` means \"not written yet\": the code compiles, but crashes as soon as it runs. ",
+      "Replace it with your own code. The comments at the top of the file describe what it should do."]),
+    el("div", { class: "diag-actions" }, [d.line ? openAt(`✏️ Open line ${d.line} in VS Code`) : null]),
+  ]);
+}
+
+function showHowToPlay() {
+  const step = (icon, title, text) => el("li", {}, [el("div", { class: "num" }, icon), el("div", {}, [el("b", {}, title), el("span", {}, text)])]);
+  openModal([
+    el("div", { class: "icon" }, "🦀"),
+    el("h2", {}, "How to play"),
+    el("ol", { class: "howto" }, [
+      step("🗺️", "The map", "Every circle on the left is an exercise. ★ is the one you're on: finish it to unlock the next. 👹 is a boss, a bigger challenge at the end of a chapter."),
+      step("📖", "The exercise", "The right side explains the exercise (what you'd write in C#, and how Rust does it) and shows whether your code passes."),
+      step("✏️", "Edit and save", "Click \"Open in VS Code\", change the code, and press Ctrl+S. The game checks your code by itself every time you save. You don't have to click anything here."),
+      step("🧭", "Not passing yet?", "Read the \"What's wrong\" box. It tells you the line, what Rust suggests, and what it means. Fix one thing, save, look again."),
+      step("✅", "Claim your XP", "When every test passes, delete the line // I AM NOT DONE and save. You get your XP and the next exercise opens."),
+    ]),
+    el("div", { class: "howto-vscode" }, [
+      el("h3", {}, "First time in VS Code?"),
+      el("ul", {}, [
+        el("li", {}, [el("a", { href: state ? state.project_url : "#" }, "📂 Open the whole project folder in VS Code"),
+          " first. VS Code only understands the Rust code when the project folder is open, not just a single file."]),
+        el("li", {}, "Your browser asks whether it may open Visual Studio Code. Click Open (tick \"Always allow\" so it stops asking)."),
+        el("li", {}, "VS Code offers to install the recommended rust-analyzer extension (a popup in the bottom-right corner). Click Install: it's what makes VS Code understand Rust."),
+        el("li", {}, "The first time, rust-analyzer needs a minute or two to start: watch the status bar at the bottom. After that, mistakes get a red squiggle when you save. Hover over it to read the error, or press Ctrl+Shift+M for the list of problems."),
+        el("li", {}, "Keep the terminal window where you typed cargo quest open. That's the game server. Closing it stops the game."),
+      ]),
+    ]),
+    el("button", { class: "btn primary", onclick: closeModal }, "Let's go!"),
+  ], true);
+}
+
+async function focusExercise(name) {
+  try {
+    confirmHintFor = null;
+    await post("/api/focus", name);
+    await refresh();
+    $("panel").scrollTop = 0;
+  } catch (e) {
+    toast("🔒", e.message);
+  }
+}
+
+async function revealHint(name) {
+  try {
+    await post("/api/hint", name);
+    confirmHintFor = null;
+    await refresh();
+  } catch (e) {
+    toast("⚠️", e.message);
+  }
+}
+
+/* ---------------- celebrations ---------------- */
+
+function toast(strong, text, ms = 3500) {
+  const t = el("div", { class: "toast" }, [el("b", {}, strong), text]);
+  $("toasts").append(t);
+  setTimeout(() => { t.classList.add("leaving"); setTimeout(() => t.remove(), 400); }, ms);
+}
+
+function floatXp(amount) {
+  const anchor = $("xpFill").getBoundingClientRect();
+  const f = el("div", { class: "floater", style: `left:${anchor.left + anchor.width / 2}px; top:${anchor.bottom + 40}px` }, `+${amount} XP`);
+  document.body.append(f);
+  setTimeout(() => f.remove(), 1700);
+}
+
+function celebrate(events) {
+  for (const e of events) {
+    if (e.kind === "xp") {
+      floatXp(e.amount);
+      toast(`+${e.amount} XP`, `${e.exercise} solved${e.hinted ? " (hint used)" : ""}`);
+      confetti(60);
+    } else if (e.kind === "chapter_cleared") {
+      modalQueue.push({ icon: "🏁", title: "Chapter cleared!", text: `${e.title} · +${e.bonus} XP bonus` });
+    } else if (e.kind === "badge") {
+      modalQueue.push({ icon: "🏅", title: `New badge: ${e.name}`, text: e.description });
+    } else if (e.kind === "level_up") {
+      modalQueue.push({ icon: "⭐", title: `Level ${e.level}!`, text: `You are now a ${e.title}.` });
+    }
+  }
+  showNextModal();
+}
+
+function showNextModal() {
+  if (!$("modalBack").hidden || modalQueue.length === 0) return;
+  const m = modalQueue.shift();
+  openModal([
+    el("div", { class: "icon" }, m.icon),
+    el("h2", {}, m.title),
+    el("p", {}, m.text),
+    el("button", { class: "btn primary", onclick: closeModal }, modalQueue.length ? "Next" : "Awesome!"),
+  ]);
+  confetti(160);
+}
+
+function openModal(children, wide = false) {
+  $("modal").className = wide ? "modal wide" : "modal";
+  $("modal").replaceChildren(...children);
+  $("modalBack").hidden = false;
+  $("modal").querySelector("button")?.focus({ preventScroll: true });
+  $("modal").scrollTop = 0;
+}
+
+function closeModal() {
+  $("modalBack").hidden = true;
+  showNextModal();
+}
+
+$("modalBack").addEventListener("click", (e) => { if (e.target === $("modalBack")) closeModal(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("modalBack").hidden) closeModal(); });
+
+$("badgesBtn").addEventListener("click", () => {
+  if (!state) return;
+  openModal([
+    el("div", { class: "icon" }, "🏅"),
+    el("h2", {}, "Badges"),
+    el("div", { class: "badge-grid" }, state.badges.map((b) => el("div", { class: `badge ${b.earned ? "earned" : "locked"}` }, [
+      el("div", { class: "medal" }, b.earned ? "🏅" : "🔒"), el("b", {}, b.name), el("small", {}, b.description),
+    ]))),
+    el("button", { class: "btn primary", onclick: closeModal }, "Close"),
+  ]);
+});
+
+$("helpBtn").addEventListener("click", showHowToPlay);
+
+$("shareBtn").addEventListener("click", async () => {
+  if (!state) return;
+  try {
+    await navigator.clipboard.writeText(state.card);
+    toast("📋", "Card copied. Paste it in your team chat!");
+  } catch (e) {
+    openModal([el("h2", {}, "Your card"), el("pre", { class: "lesson", style: "text-align:left" }, state.card),
+      el("button", { class: "btn primary", onclick: closeModal }, "Close")]);
+  }
+});
+
+/* A tiny particle system: no libraries, works offline. */
+const canvas = $("confetti");
+const ctx = canvas.getContext("2d");
+let particles = [];
+let animating = false;
+const COLORS = ["#f74c00", "#ffc83d", "#3ddc84", "#4dd8ff", "#a66bff", "#ff5d6c"];
+function confetti(count) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  canvas.width = innerWidth; canvas.height = innerHeight;
+  for (let i = 0; i < count; i++) {
+    particles.push({ x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight / 3, vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4,
+      size: 5 + Math.random() * 6, color: COLORS[i % COLORS.length], spin: Math.random() * 6, life: 0 });
+  }
+  if (!animating) { animating = true; requestAnimationFrame(tick); }
+}
+function tick() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles = particles.filter((p) => p.life < 160 && p.y < canvas.height + 20);
+  for (const p of particles) {
+    p.life++; p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.spin += .2;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.spin); ctx.fillStyle = p.color;
+    ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); ctx.restore();
+  }
+  if (particles.length) requestAnimationFrame(tick); else { animating = false; ctx.clearRect(0, 0, canvas.width, canvas.height); }
+}
+
+$("avatar").innerHTML = FERRIS;
+poll();
+</script>
+</body>
+</html>

@@ -5,7 +5,10 @@ Writing an exercise is the best way to make sure you understand a topic. Contrib
 ## Repository layout
 
 ```text
-quest/              the game: a small Rust CLI (worth reading once you've done chapter 7)
+quest/              the game, written in Rust (worth reading once you've done chapter 9)
+  src/engine.rs     game state, plus the checker thread that re-runs cargo on save
+  src/web.rs        a tiny std-only HTTP server for the browser UI
+  assets/index.html the browser UI: one file, no build step, no CDN
 exercises/          the broken programs players fix
   info.toml         the course map: chapters, exercises, XP, hints, in play order
   Cargo.toml        one [[bin]] per exercise
@@ -74,3 +77,5 @@ cargo fmt
 ```
 
 Keep the runner dependency-light and cross-platform. Many players are on Windows and PowerShell, so don't add shell scripts.
+
+The browser UI lives in `quest/assets/index.html` and is compiled into the binary with `include_str!`, so restart `cargo quest` after editing it. Keep game logic in Rust (where `cargo test` covers it) and let the page only render the `/api/state` snapshot. Keep the page self-contained: no CDN links, so it works offline and behind corporate proxies.

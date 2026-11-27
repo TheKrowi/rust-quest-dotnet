@@ -12,7 +12,7 @@ use crate::progress::CHAPTER_BONUS;
 /// even when it passes. That way you can keep experimenting.
 pub const NOT_DONE_MARKER: &str = "// I AM NOT DONE";
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Catalog {
     #[serde(rename = "chapter")]
     pub chapters: Vec<Chapter>,
@@ -20,7 +20,7 @@ pub struct Catalog {
     pub exercises: Vec<Exercise>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Chapter {
     pub id: String,
     pub title: String,
@@ -30,7 +30,7 @@ pub struct Chapter {
     pub badge: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Exercise {
     pub name: String,
     pub chapter: String,

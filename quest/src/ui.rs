@@ -298,8 +298,12 @@ pub fn help() {
     println!();
     let commands = [
         (
-            "(none) | watch",
-            "Work through the exercises; re-checks every time you save",
+            "(none) | ui",
+            "Open the game in your browser (`ui --no-open` to skip opening it)",
+        ),
+        (
+            "watch",
+            "Play in the terminal instead; re-checks every time you save",
         ),
         ("verify", "Check all remaining exercises in order, once"),
         ("hint [exercise]", "Show a hint (halves that exercise's XP)"),
@@ -320,4 +324,69 @@ pub fn help() {
     for (command, description) in commands {
         println!("  {}  {description}", format!("{command:<18}").cyan());
     }
+}
+
+/// Prints the plain-English reading of a failed check below cargo's output.
+pub fn explain(output: &str) {
+    use crate::diagnose::{Diagnosis, diagnose};
+    let Some(diagnosis) = diagnose(output) else {
+        return;
+    };
+    println!("{}", "🧭 What's wrong, in plain English".cyan().bold());
+    match diagnosis {
+        Diagnosis::CompileError {
+            code,
+            message,
+            line,
+            help,
+            suggestion,
+            explanation,
+            error_count,
+            ..
+        } => {
+            let at = line.map_or(String::new(), |l| format!("Line {l}: "));
+            let code = code.map_or(String::new(), |c| format!("  ({c})"));
+            println!("   {}{}{}", at.bold(), message, code.dimmed());
+            if let Some(help) = help {
+                match suggestion {
+                    Some(fix) => {
+                        println!("   {} {help}  →  {}", "Rust suggests:".green(), fix.green())
+                    }
+                    None => println!("   {} {help}", "Rust suggests:".green()),
+                }
+            }
+            println!("   {explanation}");
+            if error_count > 1 {
+                println!(
+                    "   {}",
+                    format!(
+                        "This is the first of {error_count} errors. Fix it, save, and look again."
+                    )
+                    .dimmed()
+                );
+            }
+        }
+        Diagnosis::TestFailure {
+            test, left, right, ..
+        } => {
+            let test = test.map_or(String::new(), |t| format!(" `{t}`"));
+            println!("   It compiles, but the test{test} fails.");
+            if let (Some(left), Some(right)) = (left, right) {
+                println!("   Your code returned: {}", left.red());
+                println!("   The test expected:  {}", right.green());
+            }
+            println!(
+                "   Change the code so it gives the expected answer. The tests are at the bottom of the file."
+            );
+        }
+        Diagnosis::Todo { .. } => {
+            println!(
+                "   The code still contains `todo!()`: a placeholder that crashes on purpose."
+            );
+            println!(
+                "   Replace it with your own implementation (the comments explain what it should do)."
+            );
+        }
+    }
+    println!();
 }

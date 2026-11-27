@@ -4,6 +4,12 @@
 # `cargo quest dev verify` checks all of that.
 
 [[chapter]]
+id = "00_tutorial"
+title = "How to Play"
+csharp = "dotnet build, the Error List, xUnit tests"
+badge = "Egg Cracked"
+
+[[chapter]]
 id = "01_basics"
 title = "Hello, Ferris"
 csharp = "var, readonly, implicit conversions, ternaries"
@@ -56,6 +62,41 @@ id = "09_concurrency"
 title = "Fearless Concurrency"
 csharp = "Task.Run, lock, Interlocked, Channel<T>"
 badge = "Fearless"
+
+# ─── 00 Tutorial ─────────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "tutorial1"
+chapter = "00_tutorial"
+title = "Your first save"
+xp = 5
+hint = """
+Find the line that says String::from("Hello, World!") in the function `greeting`.
+Replace the word World with Ferris, so it says String::from("Hello, Ferris!"), and press Ctrl+S.
+Then delete the line // I AM NOT DONE and save again.
+"""
+
+[[exercise]]
+name = "tutorial2"
+chapter = "00_tutorial"
+title = "Your first compiler error"
+xp = 5
+hint = """
+The compiler says it can't find `nmae`: that's a typo. The function's parameter is called `name`.
+Change nmae into name on the format! line and save.
+"""
+
+[[exercise]]
+name = "tutorial3"
+chapter = "00_tutorial"
+title = "The Gatekeeper"
+xp = 15
+boss = true
+hint = """
+Lock 1: the line starting with `let points =` is missing a semicolon at the end. Add ; and save.
+Lock 2: `loses` is a typo for the parameter `losses`.
+Lock 3: a loss costs 1 point, but the code subtracts `losses * 2`. Make it subtract `losses`.
+"""
 
 # ─── 01 Basics ───────────────────────────────────────────────────────────────
 

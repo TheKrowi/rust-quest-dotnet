@@ -2,14 +2,18 @@
 //!
 //! Reading this crate is part of the course. Once you've done a few chapters,
 //! you'll recognise everything in here: enums with data, `Result` and `?`,
-//! traits from serde, iterators, a thread and a channel in watch mode.
+//! traits from serde, iterators, threads, channels and `Arc<Mutex<T>>`,
+//! and a small HTTP server built on nothing but `std::net`.
 
 mod catalog;
 mod commands;
 mod dev;
+mod diagnose;
+mod engine;
 mod progress;
 mod runner;
 mod ui;
+mod web;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -30,7 +34,9 @@ fn main() -> ExitCode {
 
     // Slice patterns: pattern matching on the shape of the argument list.
     let result = match args.as_slice() {
-        [] | ["watch"] => commands::watch(&root),
+        [] | ["ui"] => web::serve(&root, true),
+        ["ui", "--no-open"] => web::serve(&root, false),
+        ["watch"] => commands::watch(&root),
         ["verify"] => commands::verify(&root),
         ["hint"] => commands::hint(&root, None),
         ["hint", exercise] => commands::hint(&root, Some(*exercise)),

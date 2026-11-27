@@ -1,12 +1,11 @@
 //! The player-facing commands.
 
-use std::fs;
 use std::io::{self, BufRead};
 use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use colored::Colorize;
 
@@ -59,7 +58,7 @@ pub fn watch(root: &Path) -> crate::Result<ExitCode> {
         };
         let path = exercise.path(root, EXERCISES_DIR);
         // Taken before the run, so a save made while cargo is busy still triggers a re-check.
-        let stamp = modified(&path);
+        let stamp = runner::fingerprint(&path);
         let outcome = attempt(root, &catalog, &mut progress, exercise)?;
         if let Attempt::Completed(rewards) = &outcome {
             // Celebrate on top of the next exercise's screen.
@@ -76,7 +75,10 @@ pub fn watch(root: &Path) -> crate::Result<ExitCode> {
         ui::progress_header(&catalog, &progress);
         ui::exercise_header(&catalog, &progress, exercise, &relative(root, &path));
         match outcome {
-            Attempt::Failed(output) => println!("{output}"),
+            Attempt::Failed(output) => {
+                println!("{output}");
+                ui::explain(&output)
+            }
             Attempt::PassedButMarked => ui::ready_to_move_on(),
             Attempt::Completed(_) => unreachable!("handled above"),
         }
@@ -104,7 +106,7 @@ pub fn watch(root: &Path) -> crate::Result<ExitCode> {
             } else {
                 thread::sleep(Duration::from_millis(250));
             }
-            if modified(&path) != stamp {
+            if runner::fingerprint(&path) != stamp {
                 // Give the editor a moment to finish writing the file.
                 thread::sleep(Duration::from_millis(150));
                 break;
@@ -126,10 +128,6 @@ fn spawn_stdin_reader() -> Receiver<String> {
         }
     });
     receiver
-}
-
-fn modified(path: &Path) -> Option<SystemTime> {
-    fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
 fn relative(root: &Path, path: &Path) -> String {
@@ -166,7 +164,10 @@ pub fn verify(root: &Path) -> crate::Result<ExitCode> {
             Attempt::Failed(output) => {
                 println!();
                 ui::exercise_header(&catalog, &progress, exercise, &path);
-                println!("{output}");
+                {
+                    println!("{output}");
+                    ui::explain(&output)
+                };
                 return Ok(ExitCode::FAILURE);
             }
         }
@@ -195,7 +196,10 @@ pub fn run_one(root: &Path, name: &str) -> crate::Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Attempt::Failed(output) => {
-            println!("{output}");
+            {
+                println!("{output}");
+                ui::explain(&output)
+            };
             Ok(ExitCode::FAILURE)
         }
     }

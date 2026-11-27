@@ -2,6 +2,7 @@
 
 use std::ffi::OsString;
 use std::fs;
+use std::hash::{DefaultHasher, Hasher};
 use std::path::Path;
 use std::process::Command;
 
@@ -40,4 +41,13 @@ pub fn has_marker(path: &Path) -> crate::Result<bool> {
     let text =
         fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     Ok(text.lines().any(|line| line.trim() == NOT_DONE_MARKER))
+}
+
+/// A hash of the file's contents. Unlike the modification time, it changes
+/// whenever the content does, even when a file is copied over with an old timestamp.
+pub fn fingerprint(path: &Path) -> Option<u64> {
+    let bytes = fs::read(path).ok()?;
+    let mut hasher = DefaultHasher::new();
+    hasher.write(&bytes);
+    Some(hasher.finish())
 }
