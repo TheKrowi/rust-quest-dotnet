@@ -1,0 +1,40 @@
+{
+  // F5 (Run and Debug). Needs the CodeLLDB extension (vadimcn.vscode-lldb).
+  // Open an exercise file first: "current exercise" is the file in the editor.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug the current exercise's tests",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": ["test", "--no-run", "--manifest-path", "${workspaceFolder}/exercises/Cargo.toml", "--bin", "${fileBasenameNoExtension}"],
+        "filter": { "name": "${fileBasenameNoExtension}", "kind": "bin" }
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}/exercises"
+    },
+    {
+      "name": "Debug the current exercise (its main function)",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": ["build", "--manifest-path", "${workspaceFolder}/exercises/Cargo.toml", "--bin", "${fileBasenameNoExtension}"],
+        "filter": { "name": "${fileBasenameNoExtension}", "kind": "bin" }
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}/exercises"
+    },
+    {
+      "name": "Debug the game itself (cargo quest)",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": ["build", "--package", "quest"],
+        "filter": { "name": "quest", "kind": "bin" }
+      },
+      "args": ["ui"],
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}

@@ -141,3 +141,43 @@ path = "09_concurrency/concurrency2.rs"
 name = "concurrency3"
 path = "09_concurrency/concurrency3.rs"
 
+
+[[bin]]
+name = "tutorial4"
+path = "00_tutorial/tutorial4.rs"
+
+[[bin]]
+name = "strings1"
+path = "11_strings/strings1.rs"
+
+[[bin]]
+name = "strings2"
+path = "11_strings/strings2.rs"
+
+[[bin]]
+name = "strings3"
+path = "11_strings/strings3.rs"
+
+[[bin]]
+name = "closures1"
+path = "10_closures/closures1.rs"
+
+[[bin]]
+name = "closures2"
+path = "10_closures/closures2.rs"
+
+[[bin]]
+name = "closures3"
+path = "10_closures/closures3.rs"
+
+[[bin]]
+name = "smart1"
+path = "12_smart_pointers/smart1.rs"
+
+[[bin]]
+name = "smart2"
+path = "12_smart_pointers/smart2.rs"
+
+[[bin]]
+name = "smart3"
+path = "12_smart_pointers/smart3.rs"

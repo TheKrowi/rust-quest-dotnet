@@ -58,11 +58,12 @@ Prefer the terminal? `cargo quest watch` plays the same game without a browser.
 
 ### Never written a line of Rust?
 
-That's exactly who this is for. Chapter 0, **How to Play**, teaches you the game itself in three tiny exercises:
+That's exactly who this is for. Chapter 0, **How to Play**, teaches you the game itself in four tiny exercises:
 
 1. **Your first save:** change one word, save, and watch the game react.
 2. **Your first compiler error:** how to read Rust's error messages (they usually tell you the fix).
-3. **The Gatekeeper:** a mini-boss with three problems that show up one after another, and a recipe for fixing them.
+3. **Your first debugging session:** find a logic bug with `dbg!` and with breakpoints in the VS Code debugger.
+4. **The Gatekeeper:** a mini-boss with three problems that show up one after another, and a recipe for fixing them.
 
 Whenever your code doesn't pass, the **🧭 What's wrong** box explains the first problem in plain English: which line, what Rust suggests, and what it means in C# terms. Click **❓ How to play** at the top of the game at any time for a refresher, including what to expect from VS Code the first time.
 
@@ -103,16 +104,19 @@ The game server only listens on `127.0.0.1` (your own machine), rejects requests
 
 | # | Chapter | The C# you know | The Rust you'll learn | Boss |
 | --- | --- | --- | --- | --- |
-| 0 | How to Play | `dotnet build`, the Error List, xUnit | how the game works, reading compiler errors and test failures | The Gatekeeper |
+| 0 | How to Play | `dotnet build`, the Error List, xUnit, F5 | how the game works, reading compiler errors and test failures, debugging | The Gatekeeper |
 | 1 | Hello, Ferris | `var`, `readonly`, implicit conversions, ternaries | `let` vs `let mut`, explicit casts, everything is an expression | The Thermostat |
 | 2 | Ownership | reference types, the GC | moves, `&` and `&mut` borrows, the borrowing rule | The Order Desk |
 | 3 | Structs & Enums | records, enums, switch expressions | `derive`, `impl`, enums with data, exhaustive `match` | The Order State Machine |
 | 4 | No Null, No Throw | `null`, `?.`, `??`, exceptions | `Option`, `Result`, `?`, custom error enums, `Display` | The Config Loader |
 | 5 | Collections | `List<T>`, `Dictionary`, `SortedDictionary`, `Span<T>` | `Vec`, slices, `HashMap` entry API, `BTreeMap` | The Grade Book |
-| 6 | Traits & Generics | interfaces, `where T : IComparable`, operators | traits, default methods, `dyn` vs generics, operator traits, `From` | Vector Math |
-| 7 | Iterators | LINQ, deferred execution | `filter`/`map`/`fold`, laziness, `filter_map`, `max_by_key` | The Log Analyzer |
-| 8 | Lifetimes | the GC keeps things alive for you | lifetime annotations, elision, structs that borrow | The Zero-Copy Tokenizer |
-| 9 | Fearless Concurrency | `Task.Run`, `lock`, `Channel<T>` | threads, `move`, scoped threads, `Arc<Mutex<T>>`, `Send`/`Sync`, channels | The Worker Pool |
+| 6 | Strings & Text | `string`, `StringBuilder`, `.Length`, `Substring` | `String` vs `&str`, UTF-8, `chars()`, `char_indices()` | The Slug Generator |
+| 7 | Traits & Generics | interfaces, `where T : IComparable`, operators | traits, default methods, `dyn` vs generics, operator traits, `From` | Vector Math |
+| 8 | Closures | lambdas, `Func<>`, `Action<>`, events | `Fn`/`FnMut`/`FnOnce`, `move`, boxed closures | The Event Bus |
+| 9 | Iterators | LINQ, deferred execution | `filter`/`map`/`fold`, laziness, `filter_map`, `max_by_key` | The Log Analyzer |
+| 10 | Lifetimes | the GC keeps things alive for you | lifetime annotations, elision, structs that borrow | The Zero-Copy Tokenizer |
+| 11 | Smart Pointers | objects on the heap, shared references | `Box`, `Rc`, `RefCell`, runtime borrow checks | The Shared Shopping Cart |
+| 12 | Fearless Concurrency | `Task.Run`, `lock`, `Channel<T>` | threads, `move`, scoped threads, `Arc<Mutex<T>>`, `Send`/`Sync`, channels | The Worker Pool |
 
 Keep [docs/csharp-to-rust.md](docs/csharp-to-rust.md) open while you play: it's a one-page C# → Rust cheat sheet.
 
@@ -123,6 +127,8 @@ Keep [docs/csharp-to-rust.md](docs/csharp-to-rust.md) open while you play: it's 
   2. Install the recommended **rust-analyzer** extension when VS Code offers it (a popup in the bottom-right corner).
   3. The first time, rust-analyzer takes a minute or two to start: watch the status bar at the bottom.
   4. From then on, mistakes get a red squiggle when you save. Hover over it to read the error, press **Ctrl+Shift+M** for the list of problems, or **Ctrl+.** for quick fixes.
+
+  5. **Build, run and debug:** Ctrl+Shift+B tests the exercise that's open, and F5 debugs it (install the recommended **CodeLLDB** extension). [docs/vscode-build-and-debug.md](docs/vscode-build-and-debug.md) maps every Visual Studio habit (F5, F9, Locals, `Debug.WriteLine`) to VS Code.
 
   `.vscode/settings.json` already registers the `exercises` package, so you get inline errors, type hints and go-to-definition. The game's "Open in VS Code" button asks your browser for permission the first time: click *Open*.
 - **RustRover** (JetBrains, free for non-commercial use): open the root folder, then attach `exercises/Cargo.toml` as a Cargo project.

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::hash::{DefaultHasher, Hasher};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
@@ -17,33 +17,50 @@ pub struct RunResult {
     pub output: String,
 }
 
-/// Content hashes of the files we've compiled, to notice stale timestamps.
-static SEEN: Mutex<BTreeMap<PathBuf, u64>> = Mutex::new(BTreeMap::new());
+/// Content hashes of the files we've compiled before, by path. Kept on disk in
+/// `<package>/target/quest-fingerprints.json`, so it survives restarts.
+static SEEN: Mutex<Option<BTreeMap<String, u64>>> = Mutex::new(None);
 
-/// Cargo decides what to rebuild by modification time. If a file's content is
-/// new to us but its timestamp is old (copied with its original timestamp,
-/// synced, restored from a backup), cargo could re-run a previous build of
-/// different code. In that case only, clear cargo's build cache for the package,
-/// so the next build is guaranteed to be fresh. Your source files are never touched.
-fn ensure_fresh_build(cargo: &OsString, manifest: &Path, package: &str, path: &Path) {
+/// Cargo decides what to rebuild by modification time. If a file we compiled
+/// before now has different content but an old timestamp (copied with its
+/// original timestamp, synced, restored from a backup), cargo could re-run the
+/// previous build of the old code. In that case only, clear cargo's build cache
+/// for the package so the next build is fresh. Normal editor saves have a fresh
+/// timestamp and never trigger this, and your source files are never touched.
+fn ensure_fresh_build(cargo: &OsString, root: &Path, crate_dir: &str, path: &Path) {
     let Some(hash) = fingerprint(path) else {
         return;
     };
-    let previous = SEEN
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .insert(path.to_path_buf(), hash);
+    let store = root
+        .join(crate_dir)
+        .join("target")
+        .join("quest-fingerprints.json");
+    let key = path.display().to_string();
+    let mut guard = SEEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let seen = guard.get_or_insert_with(|| {
+        fs::read_to_string(&store)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    });
+    let previous = seen.insert(key, hash);
+    if previous == Some(hash) {
+        return;
+    }
+    let _ = fs::create_dir_all(store.parent().unwrap_or(root));
+    let _ = fs::write(&store, serde_json::to_string(&*seen).unwrap_or_default());
+    drop(guard);
+
     let stale = fs::metadata(path)
         .and_then(|m| m.modified())
         .ok()
         .and_then(|modified| SystemTime::now().duration_since(modified).ok())
         .is_some_and(|age| age > Duration::from_secs(5));
-    let new_content = previous != Some(hash);
-    if new_content && stale {
+    if previous.is_some() && stale {
         let _ = Command::new(cargo)
             .args(["clean", "--quiet", "--manifest-path"])
-            .arg(manifest)
-            .args(["--package", package])
+            .arg(root.join(crate_dir).join("Cargo.toml"))
+            .args(["--package", crate_dir])
             .output();
     }
 }
@@ -52,12 +69,7 @@ fn ensure_fresh_build(cargo: &OsString, manifest: &Path, package: &str, path: &P
 pub fn run(root: &Path, crate_dir: &str, exercise: &Exercise) -> crate::Result<RunResult> {
     // When started through `cargo quest`, $CARGO points at the cargo that launched us.
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-    ensure_fresh_build(
-        &cargo,
-        &root.join(crate_dir).join("Cargo.toml"),
-        crate_dir,
-        &exercise.path(root, crate_dir),
-    );
+    ensure_fresh_build(&cargo, root, crate_dir, &exercise.path(root, crate_dir));
     let manifest = root.join(crate_dir).join("Cargo.toml");
     let output = Command::new(cargo)
         .args(["test", "--quiet", "--color", "always", "--manifest-path"])

@@ -39,11 +39,24 @@ title = "Collections"
 csharp = "List<T>, Dictionary, SortedDictionary, Span<T>"
 badge = "Dictionary Diplomat"
 
+# Folder numbers are just creation order: the play order is the order in this file.
+[[chapter]]
+id = "11_strings"
+title = "Strings & Text"
+csharp = "string, StringBuilder, char, .Length, Substring"
+badge = "Wordsmith"
+
 [[chapter]]
 id = "06_traits"
 title = "Traits & Generics"
 csharp = "interfaces, where T : IComparable, ToString, operators"
 badge = "Trait Tailor"
+
+[[chapter]]
+id = "10_closures"
+title = "Closures"
+csharp = "lambdas, Func<>, Action<>, events"
+badge = "Capture Artist"
 
 [[chapter]]
 id = "07_iterators"
@@ -56,6 +69,12 @@ id = "08_lifetimes"
 title = "Lifetimes"
 csharp = "the GC keeps things alive for you (Rust doesn't)"
 badge = "Time Lord"
+
+[[chapter]]
+id = "12_smart_pointers"
+title = "Smart Pointers"
+csharp = "objects on the heap, shared references, the GC"
+badge = "Shared Custody"
 
 [[chapter]]
 id = "09_concurrency"
@@ -101,6 +120,25 @@ options = ["Rust doesn't know anything called nmae: it's a typo for the paramete
 answer = 0
 expect_error = "E0425"
 explanation = "The compiler stops at nmae because nothing with that name exists (error E0425). Code that doesn't compile never runs, so the tests don't run either. And the last line of a function has no semicolon on purpose: it's the value the function returns."
+
+[[exercise]]
+name = "tutorial4"
+chapter = "00_tutorial"
+title = "Your first debugging session"
+xp = 10
+hint = """
+The loop counts every rating, also the invalid ones it skips for the total.
+Look at where `count += 1;` is: it should only count ratings that were added to the total.
+Move it inside the `if` block.
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "dbg! shows a value and then hands it back. What does this program print?"
+snippet = "warmups/tutorial4_predict.rs"
+options = ["Prints:\naverage 4", "Prints:\naverage ()", "It doesn't compile"]
+answer = 0
+explanation = "dbg!(expr) prints the file, line, expression and value to the error output (stderr), then returns the value, so you can wrap it around any expression without changing your code's behaviour. That's why only \"average 4\" appears on the normal output."
 
 [[exercise]]
 name = "tutorial3"
@@ -275,6 +313,22 @@ display: `format!("{}.{:02} {}", self.cents / 100, self.cents % 100, self.curren
 times: build a new Money with `Money { cents: ..., currency: self.currency.clone() }`.
 """
 
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you fix anything: why don't the tests compile?"
+options = ["Money doesn't support == yet: a struct only gets it when you derive PartialEq", "Money::new must be called with the new keyword", "Structs can't be compared in tests at all"]
+answer = 0
+expect_error = "E0369"
+explanation = "Rust gives a struct no free equality, printing or copying. assert_eq! needs == (PartialEq) and needs to print the values when they differ (Debug), so the compiler refuses until you #[derive(Debug, PartialEq)]. A C# record generates those for you; in Rust you opt in explicitly."
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "What does {:?} print for a struct that derives Debug?"
+snippet = "warmups/types1_predict.rs"
+options = ["Prints:\nPoint { x: 1, y: 2 }", "Prints:\nPoint(1, 2)", "It doesn't compile"]
+answer = 0
+explanation = "#[derive(Debug)] generates a formatter that prints the type name and every field. It's what assert_eq! shows when a test fails, and what {:#?} pretty-prints over several lines."
+
 [[exercise]]
 name = "types2"
 chapter = "03_types"
@@ -284,6 +338,14 @@ hint = """
 A Rust `match` must cover every variant. Add an arm for `Shape::Triangle { base, height }`.
 For `name`, you can ignore the fields with `Shape::Circle { .. } => "circle"`.
 """
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "A match must cover every case. Does this one?"
+snippet = "warmups/types2_predict.rs"
+options = ["Prints:\nstop go", "It doesn't compile", "Prints:\ngo go"]
+answer = 0
+explanation = "The _ pattern matches anything that wasn't matched above, so the match is exhaustive: Amber and Red both say \"stop\". Use _ carefully: when someone adds a variant later, the compiler won't remind you to handle it."
 
 [[exercise]]
 name = "types3"
@@ -316,6 +378,14 @@ email_domain: inside a function that returns Option, `?` means "return None if t
 display_name: `.map(|u| u.name.clone()).unwrap_or_else(|| ...)`, which is Rust's `??`.
 """
 
+[[exercise.warmup]]
+kind = "predict"
+prompt = "scores has two elements. What happens when you ask for the third?"
+snippet = "warmups/errors1_predict.rs"
+options = ["Prints:\n3 0", "It panics", "It doesn't compile"]
+answer = 0
+explanation = ".get(i) returns an Option: Some(&value) or None, never an exception. unwrap_or(0) turns None into 0. Indexing with scores[2] would panic instead, like C#'s IndexOutOfRangeException."
+
 [[exercise]]
 name = "errors2"
 chapter = "04_errors"
@@ -327,6 +397,14 @@ In parse_size, `split_once` gives an Option. Turn it into a Result with
 `.ok_or_else(|| format!("..."))?`. For the numbers, `.map_err(|_| format!("..."))?`
 replaces the ParseIntError with your own String error.
 """
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "C#'s int.Parse(\"42x\") throws. What does Rust do?"
+snippet = "warmups/errors2_predict.rs"
+options = ["Prints:\nnot a number", "It panics", "Prints:\nnumber 42"]
+answer = 0
+explanation = "parse returns a Result: Ok(number) or Err(error). Nothing is thrown; you handle both cases with match (or pass the error up with ?). The error is part of the type, so you can't forget it exists."
 
 [[exercise]]
 name = "errors3"
@@ -343,6 +421,14 @@ Look up both keys first, then parse both, then range-check both: that gives the 
 Display: `match self { ConfigError::MissingKey(key) => write!(f, "missing key: {key}"), ... }`.
 """
 
+[[exercise.warmup]]
+kind = "predict"
+prompt = "A u16 holds 0 to 65535. What happens here?"
+snippet = "warmups/errors3_predict.rs"
+options = ["Prints:\n70000", "Prints:\n4464", "It panics"]
+answer = 2
+explanation = "parse::<u16>() returns Err because 70000 doesn't fit, and .unwrap() on an Err panics: it means \"I'm sure this is Ok, crash if it isn't\". It never wraps around silently. That's why the boss handles OutOfRange as a proper error instead."
+
 # ─── 05 Collections ──────────────────────────────────────────────────────────
 
 [[exercise]]
@@ -358,6 +444,14 @@ insert_sorted: `sorted.binary_search(&value)` returns Ok(index) or Err(insert_po
 `.unwrap_or_else(|pos| pos)` gives you the position either way.
 """
 
+[[exercise.warmup]]
+kind = "predict"
+prompt = "dedup() removes duplicates... which ones?"
+snippet = "warmups/collections1_predict.rs"
+options = ["Prints:\n[3, 1, 2]", "Prints:\n[3, 1, 3, 2]", "Prints:\n[1, 2, 3]"]
+answer = 1
+explanation = "dedup only removes CONSECUTIVE duplicates (3, 3 becomes 3), so the earlier 3 stays. Sort first if you want every duplicate gone, or collect into a HashSet/BTreeSet."
+
 [[exercise]]
 name = "collections2"
 chapter = "05_collections"
@@ -368,6 +462,14 @@ hint = """
 most_common: loop over `for (word, &count) in counts` and keep the best `(word.as_str(), count)`.
 For a tie, the alphabetically smaller word wins.
 """
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "In C#, Dictionary.Add with an existing key throws. What does Rust's HashMap do?"
+snippet = "warmups/collections2_predict.rs"
+options = ["Prints:\n6", "Prints:\n7", "It panics"]
+answer = 0
+explanation = "insert replaces the old value (it returns the old one as Some(1), which we ignore here): that's C#'s dict[key] = value, not Add. Then the entry API finds \"crab\" already present and adds 1 to 5."
 
 [[exercise]]
 name = "collections3"
@@ -383,6 +485,70 @@ Then sort each Vec of names, build one line per grade with `names.join(", ")`,
 and join the lines with "\\n".
 """
 
+# ─── Strings ─────────────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "strings1"
+chapter = "11_strings"
+title = "String and &str"
+xp = 30
+hint = """
+A string literal like "" is a &str, which can't grow. Start with an owned, growable one:
+`let mut result = String::new();`
+exclaim: you can't + two &str. Use format!("{text}!") or text.to_string() + "!".
+mark_edited: change the String in place with text.push_str(" (edited)").
+"""
+
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you fix initials: why can't Rust push onto result?"
+options = ["\"\" is a &str: a read-only view of text, which can't grow", "push only works on vectors, not on text", "You need to call .clone() before pushing"]
+answer = 0
+expect_error = "E0599"
+explanation = "A string literal is a &str that borrows text baked into the program, so it has no push method. String is the owned, growable kind: String::new() or String::from(\"...\")."
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "In C#, \"hi\" + \"!\" just works. Here?"
+snippet = "warmups/strings1_predict.rs"
+options = ["Prints:\nhi!", "It doesn't compile", "It panics"]
+answer = 1
+explanation = "+ needs an owned String on the left (it reuses that String's buffer). Two &str can't be added: write a.to_string() + \"!\" or format!(\"{a}!\")."
+
+[[exercise]]
+name = "strings2"
+chapter = "11_strings"
+title = "UTF-8, bytes and chars"
+xp = 30
+hint = """
+char_count: text.chars().count() counts characters; text.len() counts bytes.
+first_chars: text.char_indices().nth(n) gives the BYTE position where character n starts
+(or None if the text is shorter). Slice up to that position.
+reverse: text.chars().rev().collect() (collecting chars into a String works).
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "How long is café?"
+snippet = "warmups/strings2_predict.rs"
+options = ["Prints:\n4 4", "Prints:\n5 4", "Prints:\n4 5"]
+answer = 1
+explanation = "len() counts bytes, and é takes two bytes in UTF-8, so the length is 5. chars().count() counts the 4 characters. C#'s Length would say 4 here, but it counts UTF-16 units, so an emoji counts as 2."
+
+[[exercise]]
+name = "strings3"
+chapter = "11_strings"
+title = "The Slug Generator"
+xp = 70
+boss = true
+hint = """
+slugify: loop over title.chars() and remember whether a separator is pending.
+For a letter or digit (c.is_alphanumeric()): if a separator is pending and the slug isn't
+empty, push a '-' first; then slug.extend(c.to_lowercase()).
+For anything else: just mark a separator as pending. Dashes at the end never get written.
+title_case: same idea, with a flag "at the start of a word" that becomes true after a space.
+"""
+
 # ─── 06 Traits ───────────────────────────────────────────────────────────────
 
 [[exercise]]
@@ -396,6 +562,14 @@ A default method has a body inside the trait:
 Implement it with `impl Describe for Robot { fn name(&self) -> String { ... } }`.
 Cat implements both `name` and `describe` to override the default.
 """
+
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you start: why does nothing compile yet?"
+options = ["describe doesn't exist yet, and Robot and Cat don't implement Describe", "Box<dyn Describe> isn't allowed in Rust", "A trait can't be used in the same file that defines it"]
+answer = 0
+expect_error = "E0599"
+explanation = "The tests call .describe(), but the trait doesn't have that method yet, and no type implements the trait. A trait is only a contract until a type implements it: impl Describe for Robot { ... }."
 
 [[exercise]]
 name = "traits2"
@@ -413,6 +587,14 @@ Display:
     }
 """
 
+[[exercise.warmup]]
+kind = "predict"
+prompt = "{} uses Display and {:?} uses Debug. What's the difference for a String?"
+snippet = "warmups/traits2_predict.rs"
+options = ["Prints:\ncrab crab", "Prints:\ncrab \"crab\"", "It doesn't compile"]
+answer = 1
+explanation = "Display ({}) is meant for users, so it shows the text as is. Debug ({:?}) is meant for developers, so it shows quotes and escapes, making empty strings and stray spaces visible. Implement Display for your own types to get .to_string()."
+
 [[exercise]]
 name = "traits3"
 chapter = "06_traits"
@@ -428,6 +610,67 @@ For Default, add it to the derive list. For Sum:
     impl Sum for Vector2 { fn sum<I: Iterator<Item = Vector2>>(iter: I) -> Self { iter.fold(...) } }
 """
 
+# ─── Closures ────────────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "closures1"
+chapter = "10_closures"
+title = "Lambdas, Rust style"
+xp = 30
+hint = """
+apply_twice: tell Rust what F can do: `where F: Fn(i32) -> i32`.
+make_adder: the returned closure outlives the function, so it can't borrow `n`: `move |x| x + n`.
+count_clicks: a closure that changes captured state is FnMut, and calling it needs `let mut click`.
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "C# lambdas capture variables by reference. What about Rust closures?"
+snippet = "warmups/closures1_predict.rs"
+options = ["Prints:\n2", "Prints:\n0", "It doesn't compile"]
+answer = 0
+explanation = "The closure borrows count mutably (that's why tick must be mut: it's an FnMut). After the last call, the borrow ends and count is readable again: 2. While tick is still in use, Rust wouldn't let you read count, so there's no surprise like in some C# lambda-capture bugs."
+
+[[exercise]]
+name = "closures2"
+chapter = "10_closures"
+title = "Fn, FnMut and FnOnce"
+xp = 30
+hint = """
+run_once only calls f once, so it can accept every closure: `F: FnOnce() -> String`.
+repeat calls f many times and f may change captured state: `F: FnMut()`,
+and the parameter must be mutable to call it: `mut f: F`.
+"""
+
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you fix run_once: why can't it accept move || name?"
+options = ["That closure gives name away when called, so it can be called only once, but the bound Fn promises it can be called again", "Closures can't return a String", "move closures can't be passed to functions"]
+answer = 0
+expect_error = "E0507"
+explanation = "Returning name moves it out of the closure, which can happen only once. A closure like that is FnOnce. The bound F: Fn promised any number of calls, so the compiler refuses. FnOnce is the most accepting bound: use it when you call the closure once."
+
+[[exercise]]
+name = "closures3"
+chapter = "10_closures"
+title = "The Event Bus"
+xp = 80
+boss = true
+hint = """
+subscribe: self.subscribers.entry(topic.to_string()).or_default().push(Box::new(handler));
+publish: look the topic up with self.subscribers.get(topic). If there are handlers,
+call each one with the payload: handlers.iter().map(|h| h(payload)).collect().
+Otherwise return Vec::new().
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "What happens to name after a move closure captures it?"
+snippet = "warmups/closures3_predict.rs"
+options = ["Prints:\nHi, Ferris\nFerris", "It doesn't compile", "It panics"]
+answer = 1
+explanation = "move gives the closure ownership of name, so the last println! uses a moved value (error E0382). To keep using it, clone it first (let name2 = name.clone();) and move the clone, or don't use move if the closure doesn't outlive the function."
+
 # ─── 07 Iterators ────────────────────────────────────────────────────────────
 
 [[exercise]]
@@ -442,6 +685,14 @@ For top_earners, collect the references into a Vec<&Employee> first, then
 `sort_by(|a, b| b.salary.cmp(&a.salary))`, `take(n)` and `map(|e| e.name.as_str())`.
 """
 
+[[exercise.warmup]]
+kind = "predict"
+prompt = "LINQ is lazy. Is a Rust iterator chain? In which order are the lines printed?"
+snippet = "warmups/iterators1_predict.rs"
+options = ["Prints:\nready\nmeasuring a\nmeasuring bb\nmeasuring ccc\ntotal 6", "Prints:\nmeasuring a\nmeasuring bb\nmeasuring ccc\nready\ntotal 6", "It doesn't compile"]
+answer = 0
+explanation = "map only describes the work; nothing runs until something consumes the iterator, here sum(). That's LINQ's deferred execution. Unlike LINQ, iterating twice isn't possible by accident: sum() consumes lengths."
+
 [[exercise]]
 name = "iterators2"
 chapter = "07_iterators"
@@ -454,6 +705,12 @@ Select((x, i) => ...) is `enumerate()`, which yields (index, item).
 first_long_upper: drop the `collect()`. Call `.find(...)` directly on the mapped iterator,
 and it stops as soon as it finds a match, just like LINQ's deferred execution.
 """
+
+[[exercise.warmup]]
+kind = "arrange"
+prompt = "Build the pipeline: put the lines in an order that compiles and prints: [144, 190, 176]"
+snippet = "warmups/iterators2_arrange.rs"
+explanation = "Each step uses the one before: the data, the filter (Where), the map and collect (Select + ToList), then the print. Nothing is computed until collect() runs the whole chain in one pass."
 
 [[exercise]]
 name = "iterators3"
@@ -468,6 +725,14 @@ Then `lines.iter().filter_map(|l| parse(l)).collect::<Vec<_>>()`.
 `max_by_key(|e| e.ms)` finds the slowest entry. A `fold` into a BTreeMap counts per status.
 """
 
+[[exercise.warmup]]
+kind = "predict"
+prompt = "Two candidates tie for the most votes. Who does max_by_key pick?"
+snippet = "warmups/iterators3_predict.rs"
+options = ["Prints:\nGrace", "Prints:\nLinus", "It panics"]
+answer = 1
+explanation = "max_by_key returns the LAST of several equal maximums (min_by_key returns the first). LINQ's MaxBy returns the first one, so this is a classic porting bug. If ties matter, make the key decide them, e.g. (count, Reverse(index))."
+
 # ─── 08 Lifetimes ────────────────────────────────────────────────────────────
 
 [[exercise]]
@@ -481,6 +746,14 @@ hint = """
 `strip` only ever returns (part of) `text`, so only `text` needs the lifetime:
     fn strip<'a>(text: &'a str, prefix: &str) -> &'a str
 """
+
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you fix longest: what is the compiler missing?"
+options = ["It can't tell whether the returned reference comes from a or from b, so it can't check how long the result is valid", "Functions can never return references", "a and b must be String instead of &str"]
+answer = 0
+expect_error = "E0106"
+explanation = "With two reference parameters, the elision rules can't guess which one the result borrows from. A lifetime parameter like <'a> on both inputs and the output says: the result is valid as long as both inputs are."
 
 [[exercise]]
 name = "lifetimes2"
@@ -507,6 +780,70 @@ identifier ends, then slice it: `&input[start..end]`. No String allocations need
 For eval: read one operand, then repeatedly read (operator, operand) pairs.
 """
 
+# ─── Smart pointers ──────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "smart1"
+chapter = "12_smart_pointers"
+title = "Box: one value on the heap"
+xp = 40
+hint = """
+Put the recursive parts behind a pointer: `Add(Box<Expr>, Box<Expr>)`, same for Mul.
+The helpers then wrap their arguments: `Expr::Add(Box::new(left), Box::new(right))`.
+render: match self, and for Add use format!("({} + {})", left.render(), right.render()).
+A Number renders with value.to_string() (2.0 prints as "2").
+"""
+
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you fix Expr: why does Rust reject this enum?"
+options = ["An Expr that contains Exprs directly would be infinitely large", "Enums can't contain other enums", "f64 can't be stored in an enum"]
+answer = 0
+expect_error = "E0072"
+explanation = "Rust stores values inline, so it must know a type's size. An Add containing two whole Exprs, each of which may contain two more, has no finite size (error E0072). A Box is always pointer-sized, which breaks the cycle."
+
+[[exercise]]
+name = "smart2"
+chapter = "12_smart_pointers"
+title = "Rc: shared ownership"
+xp = 40
+hint = """
+Make the members shared: `members: Vec<Rc<Person>>`.
+Create the people with Rc::new(Person { ... }), put Rc::clone(&ada) in the first team
+and ada itself in the second. Rc::clone copies a pointer, not the Person.
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "Rc counts its owners. What are the counts here?"
+snippet = "warmups/smart2_predict.rs"
+options = ["Prints:\n3\n3", "Prints:\n3\n2", "Prints:\n1\n1"]
+answer = 1
+explanation = "a, b and c own the same String, so the count is 3 inside the block. When c goes out of scope at the closing brace it's dropped, and the count goes back to 2. When it reaches 0, the String is freed: no GC needed."
+
+[[exercise]]
+name = "smart3"
+chapter = "12_smart_pointers"
+title = "The Shared Shopping Cart"
+xp = 90
+boss = true
+hint = """
+new_cart: Rc::new(RefCell::new(Cart::default())).
+Checkout::new / Recommender::new: store Rc::clone(cart).
+add_item: cart.borrow_mut().items.push((name.to_string(), cents)).
+total: self.cart.borrow().items.iter().map(|(_, cents)| cents).sum().
+suggest: first READ (borrow()) whether the book and the plush are there, let that borrow end,
+then add the plush. Calling borrow_mut() while a borrow() is alive panics.
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "RefCell checks the borrowing rules while the program runs. What happens here?"
+snippet = "warmups/smart3_predict.rs"
+options = ["Prints:\n1", "Prints:\n2", "It doesn't compile", "It panics"]
+answer = 3
+explanation = "reading still holds a borrow() when borrow_mut() is called, which breaks \"many readers OR one writer\". With plain references the compiler would refuse; RefCell compiles, then panics at runtime (\"already borrowed\"). Keep RefCell borrows short."
+
 # ─── 09 Concurrency ──────────────────────────────────────────────────────────
 
 [[exercise]]
@@ -523,6 +860,14 @@ For borrowing *without* move, scoped threads guarantee to finish before the scop
     })
 """
 
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you fix parallel_squares: why can't the thread use n?"
+options = ["The thread may outlive the loop, so it can't borrow n: it must own it (move)", "Threads can't do arithmetic on u64", "thread::spawn needs a function name, not a closure"]
+answer = 0
+expect_error = "E0373"
+explanation = "A spawned thread can keep running after the loop iteration (even the whole function) is gone, so borrowing n would be dangerous (error E0373). move || n * n gives the thread its own copy of n."
+
 [[exercise]]
 name = "concurrency2"
 chapter = "09_concurrency"
@@ -534,6 +879,22 @@ Counter: `let counter = Arc::new(Mutex::new(0));`, give each thread its own
 Read the result with `let total = *counter.lock().unwrap();`.
 parallel_sum: Rc's reference count isn't thread-safe. Arc is the atomic version.
 """
+
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you fix parallel_sum: why won't Rust send the Rc to other threads?"
+options = ["Rc's reference count isn't thread-safe, so Rc isn't Send; use Arc", "Vec<u64> can't be shared between threads", "Threads can only receive numbers, not collections"]
+answer = 0
+expect_error = "E0277"
+explanation = "Two threads changing Rc's counter at the same moment could corrupt it, so Rc is marked as not Send and the compiler refuses (E0277). Arc uses atomic operations for its counter (like C#'s Interlocked) and is safe to share."
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "A thread can return a value, like Task<int>. What does this print?"
+snippet = "warmups/concurrency2_predict.rs"
+options = ["Prints:\n42", "Prints:\n0", "It doesn't compile"]
+answer = 0
+explanation = "thread::spawn returns a JoinHandle<T>, Rust's closest thing to Task<T>. join() waits for the thread (like await or .Result) and returns Ok(value), or Err if the thread panicked."
 
 [[exercise]]
 name = "concurrency3"

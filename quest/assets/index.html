@@ -809,6 +809,7 @@ function showHowToPlay() {
         el("li", {}, "Your browser asks whether it may open Visual Studio Code. Click Open (tick \"Always allow\" so it stops asking)."),
         el("li", {}, "VS Code offers to install the recommended rust-analyzer extension (a popup in the bottom-right corner). Click Install: it's what makes VS Code understand Rust."),
         el("li", {}, "The first time, rust-analyzer needs a minute or two to start: watch the status bar at the bottom. After that, mistakes get a red squiggle when you save. Hover over it to read the error, or press Ctrl+Shift+M for the list of problems."),
+        el("li", {}, "Ctrl+Shift+B runs the tests of the exercise you have open. To debug: install the recommended CodeLLDB extension, click in the margin next to a line to set a breakpoint (red dot), then click Debug above a test or press F5. The chapter 0 exercise \"Your first debugging session\" walks you through it."),
         el("li", {}, "Keep the terminal window where you typed cargo quest open. That's the game server. Closing it stops the game."),
       ]),
     ]),
