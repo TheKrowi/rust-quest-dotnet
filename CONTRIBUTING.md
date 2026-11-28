@@ -92,13 +92,11 @@ Add a `[[chapter]]` entry to `info.toml` with an `id` (the folder name), a `titl
 
 Good first contributions, in rough order of how much .NET developers will ask for them:
 
-- **Async/await**: `async fn`, futures vs `Task`, tokio basics. This needs `tokio` as the first external dependency in `exercises/Cargo.toml`.
-- **Smart pointers**: `Box`, `Rc<RefCell<T>>`, interior mutability, a doubly linked list (it's a rite of passage).
-- **Modules & crates**: `mod`, `pub`, `use`, workspaces vs solutions/projects, `Cargo.toml` vs `.csproj`.
-- **Testing**: unit tests vs integration tests vs doctests, compared to xUnit.
-- **Closures & `Fn` traits**: `Func<>`/`Action<>` vs `Fn`/`FnMut`/`FnOnce`.
+- **Async/await**: `async fn`, futures vs `Task`, tokio basics. Chapters that need external crates (tokio, serde) belong in a separate Cargo package, so the dependency-free exercises keep building fast and offline.
+- **JSON with serde**: `#[derive(Serialize, Deserialize)]` vs System.Text.Json.
+- **A capstone project** that ties the chapters together.
 - **Interop**: calling Rust from C# through a C ABI (`extern "C"`, `[DllImport]`/`LibraryImport`).
-- **Macros**: `macro_rules!` vs source generators.
+- **More exercises and warm-ups** for any existing chapter. Three per chapter is a minimum, not a maximum.
 
 ## Working on the runner
 

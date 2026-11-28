@@ -283,6 +283,26 @@ fn explain(code: Option<&str>, message: &str) -> &'static str {
         Some("E0063") => {
             "You're creating a struct without filling in all of its fields. Add the missing field(s) the message lists."
         }
+        Some("E0603" | "E0624" | "E0616") => {
+            "This item (a function, method, field or type) is private to its module. In Rust everything is private unless marked `pub` (or `pub(crate)`, like C#'s internal). Either mark it, or use the public API the module offers."
+        }
+        Some("E0072") => {
+            "This type contains itself directly, so it would be infinitely large. Put the inner value behind a pointer, usually `Box<T>`, which always has the size of one pointer."
+        }
+        Some("E0525") => {
+            "This closure gives away (moves out) something it captured, so it can only be called once (FnOnce), but it's used where a closure that can be called again (Fn or FnMut) is required."
+        }
+        _ if message.contains("positional argument")
+            || message.contains("argument never used")
+            || message.contains("named argument") =>
+        {
+            "The format string and its arguments don't match: count the {} placeholders and the values after the text. format!, println! and friends are macros, so Rust checks this at compile time."
+        }
+        _ if message.starts_with("no rules expected")
+            || message.contains("unexpected end of macro invocation") =>
+        {
+            "A macro was called with input that none of its rules match. Compare the call with the macro_rules! patterns: often a repetition like $( ... ),* is missing, so a comma or a second item isn't expected."
+        }
         _ if message.starts_with("expected")
             || message.starts_with("unexpected")
             || message.contains("mismatched closing delimiter") =>

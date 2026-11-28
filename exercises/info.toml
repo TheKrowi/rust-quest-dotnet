@@ -82,6 +82,30 @@ title = "Fearless Concurrency"
 csharp = "Task.Run, lock, Interlocked, Channel<T>"
 badge = "Fearless"
 
+[[chapter]]
+id = "13_modules"
+title = "Modules & Crates"
+csharp = "namespaces, public/internal/private, using, projects"
+badge = "Architect"
+
+[[chapter]]
+id = "14_testing"
+title = "Testing"
+csharp = "xUnit, Assert, [Fact], Assert.Throws, Stryker"
+badge = "Bug Hunter"
+
+[[chapter]]
+id = "15_files_cli"
+title = "Files & Command Line"
+csharp = "File.ReadAllText, string[] args, TextWriter"
+badge = "Tool Smith"
+
+[[chapter]]
+id = "16_macros"
+title = "Macros"
+csharp = "string.Format, nameof, source generators"
+badge = "Metaprogrammer"
+
 # ─── 00 Tutorial ─────────────────────────────────────────────────────────────
 
 [[exercise]]
@@ -910,3 +934,247 @@ Workers share the job receiver through `Arc<Mutex<Receiver<_>>>` and loop:
 recv() fails once every Sender is dropped: drop yours after sending all jobs,
 and drop your copy of the result Sender, or the final loop never ends.
 """
+
+# ─── Modules & Crates ────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "modules1"
+chapter = "13_modules"
+title = "Modules and visibility"
+xp = 40
+hint = """
+Everything in a module is private unless marked. Account::new needs `pub fn new`.
+audit_log is only used inside this crate, so `pub(crate) fn audit_log` (C#'s internal) is enough.
+Leave the struct fields private: the methods give access to them.
+"""
+
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you fix anything: why can't open_account call Account::new?"
+options = ["new isn't marked pub, so it's private to the bank module", "Structs can only be created inside a function called main", "Account must be marked pub(crate) to have methods"]
+answer = 0
+expect_error = "E0624"
+explanation = "In Rust everything is private by default, even to code in the same file outside the module (error E0624 for a private method). C# defaults to private for class members, but Rust applies it to functions, types and modules too."
+
+[[exercise]]
+name = "modules2"
+chapter = "13_modules"
+title = "Paths, use and super"
+xp = 40
+hint = """
+In `circle`, PI isn't known: add `use std::f64::consts::PI;` inside that module.
+In `square`, the sibling module is reached through the parent: `super::circle::area(radius)`
+(or `use super::circle;`). In total_area, write the full paths: shapes::circle::area(radius) etc.
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "Two functions called unit, one program. What does this print?"
+snippet = "warmups/modules2_predict.rs"
+options = ["Prints:\ncm inch", "It doesn't compile", "Prints:\ninch inch"]
+answer = 0
+explanation = "use ... as gives an imported item another name, like C#'s using alias (using ImperialUnit = ...). Without the alias the two unit names would clash and the compiler would refuse."
+
+[[exercise]]
+name = "modules3"
+chapter = "13_modules"
+title = "The Tidy Storefront"
+xp = 90
+boss = true
+hint = """
+Inside `mod store`, re-export what callers need:
+    pub use model::Item;
+    pub use pricing::total;
+Then a prelude that re-exports those from its parent:
+    pub mod prelude { pub use super::{Item, Store, total}; }
+model and pricing themselves stay private.
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "Price is pub. Is everything inside it pub too?"
+snippet = "warmups/modules3_predict.rs"
+options = ["Prints:\n250 EUR", "It doesn't compile", "Prints:\n250"]
+answer = 1
+explanation = "Fields have their own visibility: cents is pub, currency isn't, so main can't read price.currency (error E0616). That's how a pub type keeps its invariants: callers must go through its constructor and methods."
+
+# ─── Testing ─────────────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "testing1"
+chapter = "14_testing"
+title = "Assertions and should_panic"
+xp = 40
+hint = """
+rounds_down expects the wrong number: integer division of 1000 by 3 gives 333.
+refuses_zero_people should expect the panic: put #[should_panic(expected = "0 people")]
+between #[test] and the fn.
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "assert_eq! outside a test. What happens?"
+snippet = "warmups/testing1_predict.rs"
+options = ["Prints:\ndone", "It panics", "It doesn't compile"]
+answer = 1
+explanation = "assert! and assert_eq! work anywhere and are always checked, also in release builds. A failing one panics with your message. For checks only in debug builds, like C#'s Debug.Assert, use debug_assert!."
+
+[[exercise]]
+name = "testing2"
+chapter = "14_testing"
+title = "Tests that return Result"
+xp = 40
+hint = """
+`?` only works in a function that returns Result. Change the test signatures to
+`fn parses_celsius() -> Result<(), String>` and end each test with `Ok(())`.
+"""
+
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you fix the tests: why can't they use `?`?"
+options = ["The test functions return nothing, and ? needs a function that returns Result (or Option) to pass the error to", "? is only allowed inside main", "parse_temperature should panic instead of returning Result"]
+answer = 0
+expect_error = "E0277"
+explanation = "? means \"return this error to my caller\", so the function must return a Result (error E0277 otherwise). A test that returns Result<(), E> fails when it returns an Err, so ? works there."
+
+[[exercise]]
+name = "testing3"
+chapter = "14_testing"
+title = "Catch the Mutants"
+xp = 100
+boss = true
+hint = """
+Each mutant breaks one rule; pick a case right where it breaks:
+- boundary: exactly 1000 g (correct 500, the mutant says 700)
+- rounds_down: a weight just over a kilo boundary, like 1001 g (correct 700)
+- express_adds: express with extra weight, like 1500 g express (correct 1400).
+  Express at 500 g doesn't help: doubling 500 and adding 500 give the same 1000!
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "The boss counts every STARTED kilo with div_ceil. What do these print?"
+snippet = "warmups/testing3_predict.rs"
+options = ["Prints:\n1 2 0", "Prints:\n1 1 0", "Prints:\n1 2 1"]
+answer = 0
+explanation = "div_ceil divides and rounds up: 1000/1000 is exactly 1, 1001/1000 rounds up to 2, and 0/1000 stays 0. Plain / would round 1001/1000 down to 1, which is exactly what one of the mutants does."
+
+# ─── Files & Command Line ────────────────────────────────────────────────────
+
+[[exercise]]
+name = "files1"
+chapter = "15_files_cli"
+title = "Reading and writing files"
+xp = 40
+hint = """
+save_notes: build the text with notes.join("\n") plus a final "\n", then fs::write(path, text).
+load_notes: let text = fs::read_to_string(path)?; then keep the non-empty lines, as Strings.
+append_note: let mut file = fs::OpenOptions::new().append(true).create(true).open(path)?;
+then writeln!(file, "{note}") (that's why Write is imported).
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "Reading a file that doesn't exist. What happens?"
+snippet = "warmups/files1_predict.rs"
+options = ["Prints:\nNotFound", "It panics", "Prints:\n0 bytes"]
+answer = 0
+explanation = "read_to_string returns an io::Result; the Err holds an io::Error whose kind() says what went wrong: NotFound, PermissionDenied, ... C# would throw a FileNotFoundException; here it's a value you match on or pass up with ?."
+
+[[exercise]]
+name = "files2"
+chapter = "15_files_cli"
+title = "Command-line arguments"
+xp = 40
+hint = """
+Walk the arguments with `let mut iter = args.iter(); while let Some(arg) = iter.next()`,
+and match arg.as_str():
+  "--top" => the NEXT item is the number: iter.next().and_then(|n| n.parse().ok()).ok_or("--top needs a number")?
+  "--ignore-case" => set the flag
+  a flag starting with "--" => return the unknown-option error
+  anything else => it's the file
+After the loop: let file = file.ok_or("missing file")?;
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "This program is started without any arguments. How many does env::args() give?"
+snippet = "warmups/files2_predict.rs"
+options = ["Prints:\n0", "Prints:\n1", "It doesn't compile"]
+answer = 1
+explanation = "The first item is always the program's own path, like C#'s Environment.GetCommandLineArgs() (and unlike Main's string[] args, which leaves it out). That's why programs use env::args().skip(1)."
+
+[[exercise]]
+name = "files3"
+chapter = "15_files_cli"
+title = "The Word Counter CLI"
+xp = 100
+boss = true
+hint = """
+let options = parse_args(args)?; then read the file, mapping the error into the required message.
+Count into a HashMap<String, usize> (word_count from the collections chapter, plus the
+ignore_case lower-casing). Move the counts into a Vec<(String, usize)> and sort with
+sort_by(|(wa, ca), (wb, cb)| cb.cmp(ca).then_with(|| wa.cmp(wb))).
+Finally take(options.top) and writeln! each one.
+"""
+
+# ─── Macros ──────────────────────────────────────────────────────────────────
+
+[[exercise]]
+name = "macros1"
+chapter = "16_macros"
+title = "Macros you already use"
+xp = 40
+hint = """
+score_line: the format string has two {} but only one argument: pass score as well.
+is_vowel: add the missing vowels to the pattern: 'a' | 'e' | 'i' | 'o' | 'u'.
+leaderboard_row: use alignment and width: format!("{name:<8}{score:>4}").
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "One placeholder, two arguments. In C#, string.Format just ignores extras. Here?"
+snippet = "warmups/macros1_predict.rs"
+options = ["Prints:\nAda has 3 badges", "Prints:\nAda has 3 badges 4", "It doesn't compile"]
+answer = 2
+explanation = "println! is a macro, so the compiler checks the format string against the arguments: an unused argument is an error, and so is a missing one. Format mistakes can't survive until runtime."
+
+[[exercise]]
+name = "macros2"
+chapter = "16_macros"
+title = "Writing macros"
+xp = 40
+hint = """
+hashmap: wrap the pair in a repetition and repeat the insert:
+    ($($key:expr => $value:expr),* $(,)?) => {{ let mut map = HashMap::new(); $( map.insert($key, $value); )* map }};
+max: keep the one-value rule and add a recursive one:
+    ($x:expr, $($rest:expr),+) => {{ let first = $x; let rest = max!($($rest),+); if first > rest { first } else { rest } }};
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "A C programmer would expect trouble here. What does it print?"
+snippet = "warmups/macros2_predict.rs"
+options = ["Prints:\n9", "Prints:\n5", "It doesn't compile"]
+answer = 0
+explanation = "$x:expr captures 1 + 2 as one expression, so the macro builds (1 + 2) * (1 + 2) = 9. A C #define pastes text and would give 1 + 2 * 1 + 2 = 5. Rust macros work on syntax, not text."
+
+[[exercise]]
+name = "macros3"
+chapter = "16_macros"
+title = "The Guard Clause Macro"
+xp = 100
+boss = true
+hint = """
+Two rules, the one with a message first:
+    ($condition:expr, $($message:tt)+) => { if !($condition) { return Err(format!($($message)+)); } };
+    ($condition:expr $(,)?) => { if !($condition) { return Err(format!("check failed: {}", stringify!($condition))); } };
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "stringify! turns code into a string. What does it print?"
+snippet = "warmups/macros3_predict.rs"
+options = ["Prints:\nage >= 18", "Prints:\nfalse", "Prints:\n17 >= 18"]
+answer = 0
+explanation = "stringify! doesn't evaluate anything: it turns the code's tokens into a string literal at compile time. That's how assert! can show the failing condition, and how your ensure! will report it."

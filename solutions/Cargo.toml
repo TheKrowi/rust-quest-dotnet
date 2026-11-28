@@ -181,3 +181,51 @@ path = "12_smart_pointers/smart2.rs"
 [[bin]]
 name = "smart3"
 path = "12_smart_pointers/smart3.rs"
+
+[[bin]]
+name = "modules1"
+path = "13_modules/modules1.rs"
+
+[[bin]]
+name = "modules2"
+path = "13_modules/modules2.rs"
+
+[[bin]]
+name = "modules3"
+path = "13_modules/modules3.rs"
+
+[[bin]]
+name = "testing1"
+path = "14_testing/testing1.rs"
+
+[[bin]]
+name = "testing2"
+path = "14_testing/testing2.rs"
+
+[[bin]]
+name = "testing3"
+path = "14_testing/testing3.rs"
+
+[[bin]]
+name = "files1"
+path = "15_files_cli/files1.rs"
+
+[[bin]]
+name = "files2"
+path = "15_files_cli/files2.rs"
+
+[[bin]]
+name = "files3"
+path = "15_files_cli/files3.rs"
+
+[[bin]]
+name = "macros1"
+path = "16_macros/macros1.rs"
+
+[[bin]]
+name = "macros2"
+path = "16_macros/macros2.rs"
+
+[[bin]]
+name = "macros3"
+path = "16_macros/macros3.rs"

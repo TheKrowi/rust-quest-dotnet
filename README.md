@@ -117,6 +117,10 @@ The game server only listens on `127.0.0.1` (your own machine), rejects requests
 | 10 | Lifetimes | the GC keeps things alive for you | lifetime annotations, elision, structs that borrow | The Zero-Copy Tokenizer |
 | 11 | Smart Pointers | objects on the heap, shared references | `Box`, `Rc`, `RefCell`, runtime borrow checks | The Shared Shopping Cart |
 | 12 | Fearless Concurrency | `Task.Run`, `lock`, `Channel<T>` | threads, `move`, scoped threads, `Arc<Mutex<T>>`, `Send`/`Sync`, channels | The Worker Pool |
+| 13 | Modules & Crates | namespaces, `public`/`internal`/`private`, `using` | `mod`, `pub`, `pub(crate)`, paths, `use`, re-exports, preludes | The Tidy Storefront |
+| 14 | Testing | xUnit, `Assert`, `Assert.Throws`, Stryker | `#[test]`, `assert_eq!`, `#[should_panic]`, tests returning `Result`, mutation testing | Catch the Mutants |
+| 15 | Files & Command Line | `File.ReadAllText`, `string[] args`, `TextWriter` | `std::fs`, `io::Result`, `env::args`, testable output with `impl Write` | The Word Counter CLI |
+| 16 | Macros | `string.Format`, `nameof`, source generators | compile-time checked formatting, `macro_rules!`, repetition, `stringify!` | The Guard Clause Macro |
 
 Keep [docs/csharp-to-rust.md](docs/csharp-to-rust.md) open while you play: it's a one-page C# → Rust cheat sheet.
 
