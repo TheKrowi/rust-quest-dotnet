@@ -29,7 +29,9 @@ jobs:
         run: cargo test -p quest
 
       - name: Reference solutions pass
-        run: cargo test --manifest-path solutions/Cargo.toml
+        run: |
+          cargo test --manifest-path solutions/Cargo.toml
+          cargo test --manifest-path solutions-ext/Cargo.toml
 
       - name: Every exercise is registered, ships broken, and has a passing solution
         run: cargo quest dev verify

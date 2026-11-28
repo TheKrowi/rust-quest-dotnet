@@ -65,12 +65,14 @@ fn ensure_fresh_build(cargo: &OsString, root: &Path, crate_dir: &str, path: &Pat
     }
 }
 
-/// Runs `cargo test --bin <exercise>` in the `exercises` or `solutions` package.
-pub fn run(root: &Path, crate_dir: &str, exercise: &Exercise) -> crate::Result<RunResult> {
+/// Runs `cargo test --bin <exercise>` in the exercise's package. `base` is
+/// "exercises" or "solutions"; ext chapters live in `exercises-ext` / `solutions-ext`.
+pub fn run(root: &Path, base: &str, exercise: &Exercise) -> crate::Result<RunResult> {
     // When started through `cargo quest`, $CARGO points at the cargo that launched us.
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-    ensure_fresh_build(&cargo, root, crate_dir, &exercise.path(root, crate_dir));
-    let manifest = root.join(crate_dir).join("Cargo.toml");
+    let crate_dir = exercise.crate_dir(base);
+    ensure_fresh_build(&cargo, root, &crate_dir, &exercise.path(root, base));
+    let manifest = root.join(&crate_dir).join("Cargo.toml");
     let output = Command::new(cargo)
         .args(["test", "--quiet", "--color", "always", "--manifest-path"])
         .arg(&manifest)

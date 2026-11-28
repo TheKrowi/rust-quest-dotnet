@@ -121,6 +121,11 @@ The game server only listens on `127.0.0.1` (your own machine), rejects requests
 | 14 | Testing | xUnit, `Assert`, `Assert.Throws`, Stryker | `#[test]`, `assert_eq!`, `#[should_panic]`, tests returning `Result`, mutation testing | Catch the Mutants |
 | 15 | Files & Command Line | `File.ReadAllText`, `string[] args`, `TextWriter` | `std::fs`, `io::Result`, `env::args`, testable output with `impl Write` | The Word Counter CLI |
 | 16 | Macros | `string.Format`, `nameof`, source generators | compile-time checked formatting, `macro_rules!`, repetition, `stringify!` | The Guard Clause Macro |
+| 17 | Async & Await | `async`/`await`, `Task.WhenAll`, `Task.WhenAny`, timeouts | lazy futures, `.await`, tokio, `tokio::spawn`, `join!`, `timeout` | The Status Page |
+| 18 | JSON with serde | System.Text.Json, `[JsonPropertyName]`, polymorphic JSON | `#[derive(Serialize, Deserialize)]`, `rename_all`, `default`, tagged enums | The Event Feed |
+| 19 | Capstone: Sprint Board | everything so far | a real command-line sprint board in three parts: model, reports, CLI | The Sprint Board CLI |
+
+Chapters 17 to 19 use two well-known crates (Rust's NuGet packages): **tokio** for async and **serde** for JSON. They live in a separate package, `exercises-ext/`, so everything before them works offline. The first exercise of chapter 17 downloads and compiles them once, which takes a minute or two (behind a company proxy, cargo needs the same proxy settings as your other tools).
 
 Keep [docs/csharp-to-rust.md](docs/csharp-to-rust.md) open while you play: it's a one-page C# → Rust cheat sheet.
 

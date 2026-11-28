@@ -27,9 +27,23 @@ pub fn verify(root: &Path) -> crate::Result<ExitCode> {
     let mut problems: Vec<String> = Vec::new();
     let mut shipped_output: BTreeMap<String, String> = BTreeMap::new();
 
-    for dir in [EXERCISES_DIR, SOLUTIONS_DIR] {
+    // Every package ("exercises", "exercises-ext", ...) must register exactly its own exercises.
+    let dirs: Vec<(String, &str)> = [EXERCISES_DIR, SOLUTIONS_DIR]
+        .into_iter()
+        .flat_map(|base| {
+            catalog
+                .crate_dirs(base)
+                .into_iter()
+                .map(move |dir| (dir, base))
+        })
+        .collect();
+    for (dir, base) in &dirs {
         let bins = bin_targets(&root.join(dir).join("Cargo.toml"))?;
-        for exercise in &catalog.exercises {
+        let mine = catalog
+            .exercises
+            .iter()
+            .filter(|e| e.crate_dir(base) == *dir);
+        for exercise in mine {
             let expected = format!("{}/{}.rs", exercise.chapter, exercise.name);
             match bins.get(&exercise.name) {
                 None => problems.push(format!(
@@ -44,9 +58,9 @@ pub fn verify(root: &Path) -> crate::Result<ExitCode> {
             }
         }
         for name in bins.keys() {
-            if catalog.find(name).is_none() {
+            if catalog.find(name).is_none_or(|e| e.crate_dir(base) != *dir) {
                 problems.push(format!(
-                    "{dir}/Cargo.toml has a [[bin]] `{name}` that is missing from info.toml"
+                    "{dir}/Cargo.toml has a [[bin]] `{name}` that isn't an exercise of this package in info.toml"
                 ));
             }
         }

@@ -7,7 +7,7 @@
       "label": "Rust Quest: test the current exercise",
       "type": "shell",
       "command": "cargo",
-      "args": ["test", "--manifest-path", "exercises/Cargo.toml", "--bin", "${fileBasenameNoExtension}"],
+      "args": ["test", "--manifest-path", "${fileDirname}/../Cargo.toml", "--bin", "${fileBasenameNoExtension}"],
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": ["$rustc"],
       "presentation": { "reveal": "always", "clear": true }
@@ -16,7 +16,7 @@
       "label": "Rust Quest: run the current exercise (its main function)",
       "type": "shell",
       "command": "cargo",
-      "args": ["run", "--manifest-path", "exercises/Cargo.toml", "--bin", "${fileBasenameNoExtension}"],
+      "args": ["run", "--manifest-path", "${fileDirname}/../Cargo.toml", "--bin", "${fileBasenameNoExtension}"],
       "group": "build",
       "problemMatcher": ["$rustc"],
       "presentation": { "reveal": "always", "clear": true }

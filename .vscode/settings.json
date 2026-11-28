@@ -1,7 +1,7 @@
 {
   // The exercises are a separate Cargo package; tell rust-analyzer about it.
   // (solutions/ is left out on purpose: no spoilers in go-to-definition.)
-  "rust-analyzer.linkedProjects": ["Cargo.toml", "exercises/Cargo.toml"],
+  "rust-analyzer.linkedProjects": ["Cargo.toml", "exercises/Cargo.toml", "exercises-ext/Cargo.toml"],
   "rust-analyzer.check.command": "clippy",
   "files.watcherExclude": {
     "**/target/**": true

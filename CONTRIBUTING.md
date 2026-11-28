@@ -14,6 +14,8 @@ exercises/          the broken programs players fix
   Cargo.toml        one [[bin]] per exercise
   01_basics/...     exercise files
 solutions/          a reference solution for every exercise (same layout)
+exercises-ext/      chapters that need external crates (tokio, serde), with solutions-ext/
+warmups/            the programs behind the predict and arrange warm-ups
 docs/               the C# → Rust cheat sheet
 ```
 
@@ -51,6 +53,19 @@ docs/               the C# → Rust cheat sheet
 - Close with `// ✅ ...` and `// 🏁 Then delete the "I AM NOT DONE" line to claim your XP.` followed by the marker.
 
 XP guide: 10–20 for early chapters, 30–40 for later ones; bosses 40–100.
+
+## Chapters that need crates
+
+Most chapters only use the standard library, so the course builds fast and works offline. A chapter that needs external crates goes in the second pair of packages, `exercises-ext/` and `solutions-ext/`, which already depend on tokio and serde (add more there if needed). Mark the chapter in `info.toml`:
+
+```toml
+[[chapter]]
+id = "18_json"
+# ...
+package = "ext"
+```
+
+Its exercises then live in `exercises-ext/<chapter>/` and are registered as `[[bin]]`s in `exercises-ext/Cargo.toml` and `solutions-ext/Cargo.toml`. `cargo quest dev verify` checks every package.
 
 ## Adding a warm-up
 
@@ -90,13 +105,13 @@ Add a `[[chapter]]` entry to `info.toml` with an `id` (the folder name), a `titl
 
 ## Wanted: chapters and exercises
 
-Good first contributions, in rough order of how much .NET developers will ask for them:
+The course covers the language end to end now, so the best contributions are depth and polish:
 
-- **Async/await**: `async fn`, futures vs `Task`, tokio basics. Chapters that need external crates (tokio, serde) belong in a separate Cargo package, so the dependency-free exercises keep building fast and offline.
-- **JSON with serde**: `#[derive(Serialize, Deserialize)]` vs System.Text.Json.
-- **A capstone project** that ties the chapters together.
+- **More exercises and warm-ups** for any chapter. Three per chapter is a minimum, not a maximum.
 - **Interop**: calling Rust from C# through a C ABI (`extern "C"`, `[DllImport]`/`LibraryImport`).
-- **More exercises and warm-ups** for any existing chapter. Three per chapter is a minimum, not a maximum.
+- **Web APIs** with axum, compared with ASP.NET Core minimal APIs (an `ext` chapter).
+- **Unsafe Rust and FFI basics**, for the curious.
+- **Translations** of the exercise comments.
 
 ## Working on the runner
 

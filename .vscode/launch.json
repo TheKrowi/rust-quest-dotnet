@@ -8,22 +8,22 @@
       "type": "lldb",
       "request": "launch",
       "cargo": {
-        "args": ["test", "--no-run", "--manifest-path", "${workspaceFolder}/exercises/Cargo.toml", "--bin", "${fileBasenameNoExtension}"],
+        "args": ["test", "--no-run", "--manifest-path", "${fileDirname}/../Cargo.toml", "--bin", "${fileBasenameNoExtension}"],
         "filter": { "name": "${fileBasenameNoExtension}", "kind": "bin" }
       },
       "args": [],
-      "cwd": "${workspaceFolder}/exercises"
+      "cwd": "${fileDirname}/.."
     },
     {
       "name": "Debug the current exercise (its main function)",
       "type": "lldb",
       "request": "launch",
       "cargo": {
-        "args": ["build", "--manifest-path", "${workspaceFolder}/exercises/Cargo.toml", "--bin", "${fileBasenameNoExtension}"],
+        "args": ["build", "--manifest-path", "${fileDirname}/../Cargo.toml", "--bin", "${fileBasenameNoExtension}"],
         "filter": { "name": "${fileBasenameNoExtension}", "kind": "bin" }
       },
       "args": [],
-      "cwd": "${workspaceFolder}/exercises"
+      "cwd": "${fileDirname}/.."
     },
     {
       "name": "Debug the game itself (cargo quest)",

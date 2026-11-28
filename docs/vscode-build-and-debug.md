@@ -22,7 +22,7 @@ For Visual Studio users: what F5, Ctrl+Shift+B and breakpoints look like in Rust
 
 While you play, you rarely need these: the game compiles and tests your exercise every time you save. They're handy when you want to see the raw output, or to run a single test.
 
-`cargo` is Rust's `dotnet`: `cargo build`, `cargo run` and `cargo test` mirror `dotnet build`, `dotnet run` and `dotnet test`. The `--manifest-path` and `--bin` flags are only needed because this repo keeps every exercise as a separate small program.
+`cargo` is Rust's `dotnet`: `cargo build`, `cargo run` and `cargo test` mirror `dotnet build`, `dotnet run` and `dotnet test`. The `--manifest-path` and `--bin` flags are only needed because this repo keeps every exercise as a separate small program (in `exercises/`, or `exercises-ext/` for the chapters that use crates; the VS Code tasks pick the right one for the file you have open).
 
 ## Debugging
 

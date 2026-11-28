@@ -106,6 +106,27 @@ title = "Macros"
 csharp = "string.Format, nameof, source generators"
 badge = "Metaprogrammer"
 
+[[chapter]]
+id = "17_async"
+title = "Async & Await"
+csharp = "async/await, Task, Task.WhenAll, Task.WhenAny, CancellationToken"
+badge = "Future Proof"
+package = "ext"
+
+[[chapter]]
+id = "18_json"
+title = "JSON with serde"
+csharp = "System.Text.Json, [JsonPropertyName], polymorphic JSON"
+badge = "Serde Sorcerer"
+package = "ext"
+
+[[chapter]]
+id = "19_capstone"
+title = "Capstone: Sprint Board"
+csharp = "a real tool: everything so far"
+badge = "Sprint Master"
+package = "ext"
+
 # ─── 00 Tutorial ─────────────────────────────────────────────────────────────
 
 [[exercise]]
@@ -1178,3 +1199,157 @@ snippet = "warmups/macros3_predict.rs"
 options = ["Prints:\nage >= 18", "Prints:\nfalse", "Prints:\n17 >= 18"]
 answer = 0
 explanation = "stringify! doesn't evaluate anything: it turns the code's tokens into a string literal at compile time. That's how assert! can show the failing condition, and how your ensure! will report it."
+
+# ─── Async & Await (package "ext": exercises-ext/) ───────────────────────────
+
+[[exercise]]
+name = "async1"
+chapter = "17_async"
+title = "async fn and .await"
+xp = 50
+hint = """
+Calling an async fn gives you a future; you need its value: `fetch_price(item).await`.
+order_total_blocking isn't async, so it can't .await. Start a runtime and block on the future:
+    tokio::runtime::Runtime::new().expect("runtime").block_on(order_total(items))
+"""
+
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you fix order_total: why can't it add the price to the total?"
+options = ["fetch_price(item) is a future: a description of work, not the u32 it will produce", "u32 can't be added inside an async function", "fetch_price must be called with tokio::spawn first"]
+answer = 0
+expect_error = "E0277"
+explanation = "Calling an async fn doesn't run it: it returns a Future. You get the value with .await. In C# the equivalent mistake, adding a Task<int>, is caught too, but there the Task has already started running."
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "A C# Task starts running as soon as you create it. What about a Rust future?"
+snippet = "warmups/async1_predict.rs"
+options = ["Prints:\nhello from async\nmade a future\ndone", "Prints:\nmade a future\ndone", "It doesn't compile"]
+answer = 1
+explanation = "Rust futures are lazy: greet() only builds the future, and nothing runs until something awaits or polls it. This one is dropped without ever running, so \"hello from async\" never prints. (The compiler even warns that futures do nothing unless awaited.)"
+
+[[exercise]]
+name = "async2"
+chapter = "17_async"
+title = "Running futures at the same time"
+xp = 50
+hint = """
+fetch_all: start every fetch as a task first, then await the handles in order:
+    let handles: Vec<_> = ids.iter().map(|&id| tokio::spawn(fetch_user(id))).collect();
+    for handle in handles { users.push(handle.await.expect("task panicked")); }
+load_dashboard: a fixed pair of futures is a job for tokio::join!(fetch_profile(id), fetch_settings(id)).
+"""
+
+[[exercise]]
+name = "async3"
+chapter = "17_async"
+title = "The Status Page"
+xp = 120
+boss = true
+hint = """
+Spawn one task per service and move the service into it:
+    tokio::spawn(async move {
+        let status = match timeout(limit, ping(&service)).await {
+            Ok(true) => Status::Up, Ok(false) => Status::Down, Err(_) => Status::Timeout,
+        };
+        (service.name, status)
+    })
+Collect the handles first, then await them in order, so the report keeps the input order.
+"""
+
+# ─── JSON with serde (package "ext") ─────────────────────────────────────────
+
+[[exercise]]
+name = "json1"
+chapter = "18_json"
+title = "Serialize and Deserialize"
+xp = 50
+hint = """
+serde can only convert types that say so. Add Serialize and Deserialize to the derive list:
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+"""
+
+[[exercise.warmup]]
+kind = "hypothesis"
+prompt = "Before you fix anything: why won't serde_json serialize a Player?"
+options = ["Player doesn't implement serde's Serialize trait yet: you opt in with a derive", "serde_json only works with HashMaps", "Structs with a Vec field can't become JSON"]
+answer = 0
+expect_error = "E0277"
+explanation = "serde generates the conversion code at compile time, but only for types that derive (or implement) Serialize and Deserialize. No derive, no code, so the compiler refuses (E0277) instead of failing at runtime like reflection-based serializers can."
+
+[[exercise]]
+name = "json2"
+chapter = "18_json"
+title = "Shaping the JSON"
+xp = 50
+hint = """
+On the struct: #[serde(rename_all = "camelCase")].
+On total_xp: #[serde(rename = "xp")].
+On best_streak: #[serde(default)], so a missing field becomes 0.
+On favourite_chapter: #[serde(skip_serializing_if = "Option::is_none")].
+"""
+
+[[exercise]]
+name = "json3"
+chapter = "18_json"
+title = "The Event Feed"
+xp = 120
+boss = true
+hint = """
+On the enum: #[serde(tag = "kind", rename_all = "snake_case")].
+parse_events: serde_json::from_str(json).map_err(|e| e.to_string()).
+summarize: loop with match: Xp adds amount, Badge pushes the name, LevelUp keeps the maximum
+(Option has max too: summary.highest_level.max(Some(*level))).
+summarize_json: parse with map_err(|e| format!("invalid event feed: {e}"))?, then summarize.
+"""
+
+# ─── Capstone: Sprint Board (package "ext") ──────────────────────────────────
+
+[[exercise]]
+name = "capstone1"
+chapter = "19_capstone"
+title = "Sprint Board: the data model"
+xp = 60
+hint = """
+parse_board: deserialize into a Vec<Ticket>, mapping the error into BoardError::InvalidJson(e.to_string()).
+Then walk the tickets with a HashSet of seen ids: if insert returns false, it's a DuplicateId;
+if points == 0, it's ZeroPoints. Check both for each ticket before moving to the next.
+to_json: serde_json::to_string_pretty(tickets).
+find: tickets.iter().find(|t| t.id == id).
+"""
+
+[[exercise]]
+name = "capstone2"
+chapter = "19_capstone"
+title = "Sprint Board: reports"
+xp = 60
+hint = """
+points_by_status: start from a BTreeMap with all three statuses at 0, then add each ticket's points.
+open_points_by_assignee: skip Done tickets, sum per assignee (unwrap_or "(unassigned)") in a HashMap,
+then sort a Vec by points (descending), then name.
+progress_percent: done points * 100 / total points, with an early return for 0.
+largest_open: max_by_key returns the LAST maximum; keep the first one with a fold or a loop.
+"""
+
+[[exercise.warmup]]
+kind = "predict"
+prompt = "Sorting by points (most first), then by name. What's the order?"
+snippet = "warmups/capstone2_predict.rs"
+options = ["Prints:\n[(\"Linus\", 8), (\"Ada\", 5), (\"Grace\", 5)]", "Prints:\n[(\"Ada\", 5), (\"Grace\", 5), (\"Linus\", 8)]", "Prints:\n[(\"Linus\", 8), (\"Grace\", 5), (\"Ada\", 5)]"]
+answer = 0
+explanation = "Tuples compare element by element, and Reverse flips an order. So the key (Reverse(points), name) sorts by points descending, then by name ascending: OrderByDescending(x => x.Points).ThenBy(x => x.Name) in one go."
+
+[[exercise]]
+name = "capstone3"
+chapter = "19_capstone"
+title = "Sprint Board: the command-line tool"
+xp = 150
+boss = true
+hint = """
+Start with let mut tickets = parse_board(board_json).map_err(|e| e.to_string())?;
+Match on a slice of words: ["summary"], ["who"], ["move", id, status], ["assign", id, name],
+then [] | ["move", ..] | ["assign", ..] => USAGE, and [other, ..] => unknown command.
+For move/assign: tickets.iter_mut().find(|t| t.id == *id).ok_or_else(|| format!("no ticket {id}"))?,
+change the ticket, write the line, and return Ok(Some(to_json(&tickets))).
+"""

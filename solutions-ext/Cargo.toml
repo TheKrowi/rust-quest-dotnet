@@ -1,0 +1,65 @@
+# Chapters that need external crates (async with tokio, JSON with serde).
+# The first build downloads them once; everything else in the course works offline.
+# One [[bin]] per exercise, in the same order as info.toml. Run a single one with:
+#   cargo test --manifest-path solutions-ext/Cargo.toml --bin async1
+[package]
+name = "solutions-ext"
+version = "0.0.0"
+edition = "2024"
+publish = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time", "sync"] }
+
+# Exercises are small and often half-finished, so keep the noise down.
+[lints.rust]
+dead_code = "allow"
+unused_variables = "allow"
+unused_mut = "allow"
+unused_imports = "allow"
+unused_assignments = "allow"
+
+# Not part of the root workspace.
+[workspace]
+
+[[bin]]
+name = "async1"
+path = "17_async/async1.rs"
+
+[[bin]]
+name = "async2"
+path = "17_async/async2.rs"
+
+[[bin]]
+name = "async3"
+path = "17_async/async3.rs"
+
+[[bin]]
+name = "json1"
+path = "18_json/json1.rs"
+
+[[bin]]
+name = "json2"
+path = "18_json/json2.rs"
+
+[[bin]]
+name = "json3"
+path = "18_json/json3.rs"
+
+[[bin]]
+name = "capstone1"
+path = "19_capstone/capstone1.rs"
+
+[[bin]]
+name = "capstone2"
+path = "19_capstone/capstone2.rs"
+
+[[bin]]
+name = "capstone3"
+path = "19_capstone/capstone3.rs"

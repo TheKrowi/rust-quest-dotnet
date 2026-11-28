@@ -365,6 +365,7 @@ mod tests {
             boss,
             hint: String::new(),
             warmup: Vec::new(),
+            package: None,
         }
     }
 
@@ -375,6 +376,7 @@ mod tests {
                 title: "One".to_string(),
                 csharp: "stuff".to_string(),
                 badge: "Badge One".to_string(),
+                package: None,
             }],
             exercises: vec![exercise("a", 10, false), exercise("b", 50, true)],
         }

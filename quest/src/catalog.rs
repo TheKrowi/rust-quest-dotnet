@@ -28,6 +28,10 @@ pub struct Chapter {
     pub csharp: String,
     /// Badge awarded for clearing the chapter.
     pub badge: String,
+    /// Chapters that need external crates live in a second pair of packages:
+    /// `package = "ext"` means `exercises-ext/` and `solutions-ext/`.
+    #[serde(default)]
+    pub package: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -42,6 +46,9 @@ pub struct Exercise {
     /// Optional bonus questions shown next to the exercise in the browser.
     #[serde(default)]
     pub warmup: Vec<Warmup>,
+    /// Copied from the chapter when the catalogue loads.
+    #[serde(skip)]
+    pub package: Option<String>,
 }
 
 /// A short bonus question about an exercise. Every one is machine-checked by
@@ -89,10 +96,29 @@ impl Catalog {
         let path = root.join(crate::EXERCISES_DIR).join("info.toml");
         let text = fs::read_to_string(&path)
             .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-        let catalog: Catalog =
+        let mut catalog: Catalog =
             toml::from_str(&text).map_err(|e| format!("{} is invalid: {e}", path.display()))?;
         catalog.validate()?;
+        let packages: Vec<(String, Option<String>)> = catalog
+            .chapters
+            .iter()
+            .map(|c| (c.id.clone(), c.package.clone()))
+            .collect();
+        for exercise in &mut catalog.exercises {
+            exercise.package = packages
+                .iter()
+                .find(|(id, _)| *id == exercise.chapter)
+                .and_then(|(_, package)| package.clone());
+        }
         Ok(catalog)
+    }
+
+    /// Every package directory in use for `base` ("exercises" or "solutions").
+    pub fn crate_dirs(&self, base: &str) -> Vec<String> {
+        let mut dirs: Vec<String> = self.exercises.iter().map(|e| e.crate_dir(base)).collect();
+        dirs.sort();
+        dirs.dedup();
+        dirs
     }
 
     fn validate(&self) -> crate::Result<()> {
@@ -165,9 +191,18 @@ impl Catalog {
 }
 
 impl Exercise {
-    /// `crate_dir` is `exercises` or `solutions`.
-    pub fn path(&self, root: &Path, crate_dir: &str) -> PathBuf {
-        root.join(crate_dir)
+    /// The package directory of this exercise for `base` ("exercises" or
+    /// "solutions"): `exercises`, or `exercises-ext` for an ext chapter.
+    pub fn crate_dir(&self, base: &str) -> String {
+        match &self.package {
+            Some(package) => format!("{base}-{package}"),
+            None => base.to_string(),
+        }
+    }
+
+    /// The exercise file. `base` is "exercises" or "solutions".
+    pub fn path(&self, root: &Path, base: &str) -> PathBuf {
+        root.join(self.crate_dir(base))
             .join(&self.chapter)
             .join(format!("{}.rs", self.name))
     }

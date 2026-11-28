@@ -3,5 +3,5 @@
 # on purpose, so they must never be part of a normal `cargo build`.
 [workspace]
 members = ["quest"]
-exclude = ["exercises", "solutions"]
+exclude = ["exercises", "solutions", "exercises-ext", "solutions-ext"]
 resolver = "3"
